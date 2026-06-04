@@ -1,0 +1,27 @@
+# Gradle
+.gradle/
+build/
+*/build/
+
+# Local SDK and machine-specific config
+local.properties
+
+# Android Studio / IntelliJ local state
+.idea/
+*.iml
+
+# Android generated outputs
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+
+# Kotlin
+.kotlin/
+
+# OS files
+.DS_Store
