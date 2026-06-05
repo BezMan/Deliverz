@@ -1,7 +1,9 @@
 plugins {
   alias(libs.plugins.android.application)
-  alias(libs.plugins.compose.compiler)
+  alias(libs.plugins.ksp)
   alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.compose.compiler)
+  alias(libs.plugins.hilt.android)
 }
 
 android {
@@ -9,7 +11,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.example.deliverz"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
@@ -56,6 +58,11 @@ dependencies {
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+  // Dependency injection and logging
+  implementation(libs.hilt.android)
+  ksp(libs.hilt.compiler)
+  implementation(libs.timber)
 
   // Compose
   implementation(libs.androidx.compose.ui)

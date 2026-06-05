@@ -115,7 +115,9 @@ floor match. The display label is not part of equality for this business rule.
 ## Queue Management
 
 `createTask()` only creates a `QUEUED` task and adds it to the repository state.
-The repository owns a single queue processor job. The processor:
+`CreateDeliveryTaskUseCase` calculates the normal ETA before delegating to the
+repository, so queued tasks already carry their expected travel time. The
+repository owns a single queue processor job. The processor:
 
 1. Waits until no task is active.
 2. Selects the next queued task by `HIGH` before `NORMAL`, then oldest first.
@@ -229,4 +231,3 @@ not a separate navigation destination.
 - Fixed mock locations selected through dropdowns.
 - No authentication.
 - No Room, Retrofit, or real network layer.
-

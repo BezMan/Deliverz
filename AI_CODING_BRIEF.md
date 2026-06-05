@@ -105,7 +105,8 @@ interface DeliveryRepository {
     suspend fun createTask(
         priority: Priority,
         origin: Location,
-        destination: Location
+        destination: Location,
+        estimatedArrivalSeconds: Long
     ): DeliveryResult<DeliveryTask>
 
     fun observeAllTasks(): Flow<List<DeliveryTask>>
@@ -132,8 +133,9 @@ repository.
 - `RetryDeliveryTaskUseCase`
 - Optional: `GetMockLocationsUseCase`
 
-`CreateDeliveryTaskUseCase` validates same coordinates/floor and returns
-`DomainError.InvalidTask`.
+`CreateDeliveryTaskUseCase` validates same coordinates/floor, calculates ETA
+with `EstimateArrivalUseCase`, and passes `estimatedArrivalSeconds` into the
+repository. Same coordinates/floor returns `DomainError.InvalidTask`.
 
 `UpdateTaskPriorityUseCase` rules:
 
@@ -255,4 +257,3 @@ Runnable checkpoints:
 - After step 8: app logic can be exercised through tests.
 - After step 9: real app UI is visible with live repository data.
 - After step 10: end-to-end task creation is demonstrable.
-

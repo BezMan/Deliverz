@@ -1,0 +1,28 @@
+package com.example.deliverz.features.delivery.domain
+
+import com.example.deliverz.features.delivery.domain.model.DeliveryTask
+import com.example.deliverz.features.delivery.domain.model.Location
+import com.example.deliverz.features.delivery.domain.model.Priority
+import com.example.deliverz.features.delivery.domain.result.DeliveryResult
+import kotlinx.coroutines.flow.Flow
+
+interface DeliveryRepository {
+  suspend fun createTask(
+    priority: Priority,
+    origin: Location,
+    destination: Location,
+    estimatedArrivalSeconds: Long,
+  ): DeliveryResult<DeliveryTask>
+
+  fun observeAllTasks(): Flow<List<DeliveryTask>>
+
+  suspend fun updatePriority(
+    taskId: String,
+    newPriority: Priority,
+  ): DeliveryResult<Unit>
+
+  suspend fun retryTask(taskId: String): DeliveryResult<DeliveryTask>
+
+  fun getMockLocations(): List<Location>
+}
+
