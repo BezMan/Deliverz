@@ -1,3 +1,19 @@
 <resources>
     <string name="app_name">Deliverz</string>
+    <string name="section_active">Active</string>
+    <string name="section_queued">Queued</string>
+    <string name="section_history">History</string>
+    <string name="empty_tasks">No delivery tasks yet.</string>
+    <string name="task_id_prefix">Task %1$s</string>
+    <string name="status_queued">Queued</string>
+    <string name="status_dispatched">Dispatched</string>
+    <string name="status_in_transit">In transit</string>
+    <string name="status_stuck">Re-routing</string>
+    <string name="status_delivered">Delivered</string>
+    <string name="status_failed">Failed</string>
+    <string name="priority_high">High</string>
+    <string name="priority_normal">Normal</string>
+    <string name="eta_value">ETA %1$s</string>
+    <string name="eta_paused">ETA paused</string>
+    <string name="eta_not_available">ETA --</string>
 </resources>

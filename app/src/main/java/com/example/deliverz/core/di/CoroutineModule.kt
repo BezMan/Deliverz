@@ -24,6 +24,10 @@ annotation class MainDispatcher
 @Retention(BINARY)
 annotation class ApplicationScope
 
+@Qualifier
+@Retention(BINARY)
+annotation class TestScope
+
 @Module
 @InstallIn(SingletonComponent::class)
 object CoroutineModule {
@@ -40,5 +44,9 @@ object CoroutineModule {
   @ApplicationScope
   fun provideApplicationScope(@IoDispatcher dispatcher: CoroutineDispatcher): CoroutineScope =
     CoroutineScope(SupervisorJob() + dispatcher)
+
+  @Provides
+  @TestScope
+  fun provideTestScope(): CoroutineScope? = null
 }
 
