@@ -79,28 +79,49 @@ constructor(
     return DeliveryResult.Success(retried)
   }
 
+  override suspend fun cancelTask(taskId: String): DeliveryResult<Unit> {
+    val existing = tasks.value.firstOrNull { it.id == taskId }
+      ?: return DeliveryResult.Error(DomainError.TaskNotFound)
+    
+    tasks.value = tasks.value.filter { it.id != taskId }
+    // If we cancelled the active task, the queue processor will see no active tasks
+    // in the next loop iteration (IDLE_DELAY_MS) and start the next one.
+    return DeliveryResult.Success(Unit)
+  }
+
   override fun getMockLocations(): List<Location> = mockLocations
 
   private fun ensureQueueProcessor() {
     if (queueJob?.isActive == true) return
-    queueJob = applicationScope.launch { processQueue() }
+    processQueue()
   }
 
-  private suspend fun processQueue() {
-    while (true) {
-      if (tasks.value.any { it.status.isActive() }) {
-        delay(IDLE_DELAY_MS)
-        continue
+  private fun processQueue() {
+    applicationScope.launch {
+      while (true) {
+        val currentTasks = tasks.value
+        if (currentTasks.any { it.status.isActive() }) {
+          val activeTask = currentTasks.first { it.status.isActive() }
+          if (tasks.value.none { it.id == activeTask.id }) {
+            // Re-evaluate immediately
+          } else {
+            delay(IDLE_DELAY_MS)
+            continue
+          }
+        }
+        val nextTask = tasks.value.nextQueuedTask() ?: run {
+          delay(IDLE_DELAY_MS)
+          continue
+        }
+        runTask(nextTask)
       }
-      val nextTask = tasks.value.nextQueuedTask() ?: return
-      runTask(nextTask)
-    }
+    }.also { queueJob = it }
   }
 
   private suspend fun runTask(task: DeliveryTask) {
-    updateTask(task.id) { it.copy(status = TaskStatus.DISPATCHED, assignedRobotId = ROBOT_ID) }
+    if (!updateTaskIfPresent(task.id) { it.copy(status = TaskStatus.DISPATCHED, assignedRobotId = ROBOT_ID) }) return
     delay(DISPATCH_DELAY_MS)
-    updateTask(task.id) { it.copy(status = TaskStatus.IN_TRANSIT) }
+    if (!updateTaskIfPresent(task.id) { it.copy(status = TaskStatus.IN_TRANSIT) }) return
     delay(IN_TRANSIT_START_DELAY_MS)
 
     when (scenarioProvider.nextScenario()) {
@@ -111,31 +132,35 @@ constructor(
   }
 
   private suspend fun finishDelivery(taskId: String, etaSeconds: Long?) {
-    delay((etaSeconds ?: DEFAULT_ETA_SECONDS) * DELIVERY_DELAY_SCALE_MS)
-    updateTask(taskId) { it.copy(status = TaskStatus.DELIVERED, errorMessage = null) }
+    val delayTime = (etaSeconds ?: DEFAULT_ETA_SECONDS) * DELIVERY_DELAY_SCALE_MS
+    delay(delayTime)
+    updateTaskIfPresent(taskId) { it.copy(status = TaskStatus.DELIVERED, errorMessage = null, completedAt = System.currentTimeMillis()) }
   }
 
   private suspend fun runRecoveredStuckDelivery(taskId: String, etaSeconds: Long?) {
     delay(((etaSeconds ?: DEFAULT_ETA_SECONDS) * DELIVERY_DELAY_SCALE_MS) / 2)
-    updateTask(taskId) {
+    if (!updateTaskIfPresent(taskId) {
       it.copy(status = TaskStatus.STUCK, errorMessage = "Obstacle detected - re-routing")
-    }
+    }) return
     delay(STUCK_DELAY_MS)
-    updateTask(taskId) { it.copy(status = TaskStatus.IN_TRANSIT, errorMessage = null) }
+    if (!updateTaskIfPresent(taskId) { it.copy(status = TaskStatus.IN_TRANSIT, errorMessage = null) }) return
     finishDelivery(taskId, etaSeconds)
   }
 
   private suspend fun runFailedStuckDelivery(taskId: String, etaSeconds: Long?) {
     delay(((etaSeconds ?: DEFAULT_ETA_SECONDS) * DELIVERY_DELAY_SCALE_MS) / 2)
-    updateTask(taskId) {
+    if (!updateTaskIfPresent(taskId) {
       it.copy(status = TaskStatus.STUCK, errorMessage = "Obstacle detected - re-routing")
-    }
+    }) return
     delay(STUCK_DELAY_MS)
-    updateTask(taskId) { it.copy(status = TaskStatus.FAILED, errorMessage = "Could not re-route") }
+    updateTaskIfPresent(taskId) { it.copy(status = TaskStatus.FAILED, errorMessage = "Could not re-route", completedAt = System.currentTimeMillis()) }
   }
 
-  private fun updateTask(taskId: String, update: (DeliveryTask) -> DeliveryTask) {
+  private fun updateTaskIfPresent(taskId: String, update: (DeliveryTask) -> DeliveryTask): Boolean {
+    val exists = tasks.value.any { it.id == taskId }
+    if (!exists) return false
     tasks.value = tasks.value.map { task -> if (task.id == taskId) update(task) else task }
+    return true
   }
 
   private companion object {
@@ -170,6 +195,7 @@ private fun List<DeliveryTask>.nextQueuedTask(): DeliveryTask? =
 private fun List<DeliveryTask>.sortedForDisplay(): List<DeliveryTask> =
   sortedWith(
     compareBy<DeliveryTask> { it.status.displayOrder() }
+      .thenByDescending { it.completedAt ?: 0L }
       .thenBy { it.priority.queueOrder() }
       .thenBy { it.createdAt }
   )

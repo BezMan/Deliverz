@@ -67,7 +67,7 @@ fun CreateTaskBottomSheet(
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = sheetState,
-    modifier = modifier
+    modifier = modifier,
   ) {
     Column(
       modifier = Modifier

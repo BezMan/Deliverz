@@ -23,6 +23,8 @@ interface DeliveryRepository {
 
   suspend fun retryTask(taskId: String): DeliveryResult<DeliveryTask>
 
+  suspend fun cancelTask(taskId: String): DeliveryResult<Unit>
+
   fun getMockLocations(): List<Location>
 }
 

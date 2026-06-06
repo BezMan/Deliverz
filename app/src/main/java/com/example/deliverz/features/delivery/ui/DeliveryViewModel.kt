@@ -101,6 +101,15 @@ constructor(
     }
   }
 
+  fun cancelTask(taskId: String) {
+    scope.launch {
+      when (val result = withContext(ioDispatcher) { repository.cancelTask(taskId) }) {
+        is DeliveryResult.Success -> Unit
+        is DeliveryResult.Error -> eventsChannel.send(UiEvent.ShowSnackbar(result.error.message()))
+      }
+    }
+  }
+
   private fun startCountdown(taskId: String, initialSeconds: Long) {
     mutableEtaCountdowns.value = mutableEtaCountdowns.value + (taskId to initialSeconds)
     countdownJobs[taskId] =

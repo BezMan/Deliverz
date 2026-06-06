@@ -11,5 +11,6 @@ data class DeliveryTask(
   val estimatedArrivalSeconds: Long?,
   val retryCount: Int = 0,
   val errorMessage: String?,
+  val completedAt: Long? = null,
 )
 
