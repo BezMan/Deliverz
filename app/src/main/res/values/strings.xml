@@ -16,4 +16,14 @@
     <string name="eta_value">ETA %1$s</string>
     <string name="eta_paused">ETA paused</string>
     <string name="eta_not_available">ETA --</string>
+    <string name="create_task_title">New Delivery Task</string>
+    <string name="label_origin">Origin</string>
+    <string name="label_destination">Destination</string>
+    <string name="label_priority">Priority</string>
+    <string name="action_create">Create Task</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_retry">Retry</string>
+    <string name="eta_preview">Estimated Travel Time: %1$s</string>
+    <string name="error_same_location">Origin and destination must be different</string>
+    <string name="add_task_content_description">Create new delivery task</string>
 </resources>
