@@ -68,12 +68,18 @@ fun CreateTaskBottomSheet(
   }
 
   val isInvalid = remember(effectiveOrigin, effectiveDestination, selectedType, selectedPackage) {
-    selectedPackage.isEmpty() || if (selectedType == TaskType.DROP_OFF) {
-        effectiveDestination == null || !inventory.contains(selectedPackage)
-    } else if (selectedType == TaskType.PICKUP) {
-        effectiveOrigin == null
-    } else {
-        effectiveOrigin == null || effectiveDestination == null || effectiveOrigin.hasSameCoordinatesAs(effectiveDestination)
+    selectedPackage.isEmpty() || when (selectedType) {
+        TaskType.DROP_OFF -> {
+            effectiveDestination == null || !inventory.contains(selectedPackage)
+        }
+        TaskType.PICKUP -> {
+            effectiveOrigin == null
+        }
+        else -> {
+            effectiveOrigin == null || effectiveDestination == null || effectiveOrigin.hasSameCoordinatesAs(
+                effectiveDestination
+            )
+        }
     }
   }
 

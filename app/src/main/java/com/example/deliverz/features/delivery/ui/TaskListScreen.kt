@@ -357,7 +357,7 @@ private fun TaskCard(
       }
 
       Text(
-        text = if (task.packageName.isNotBlank()) task.packageName else "Movement Only",
+        text = task.packageName.ifBlank { "Movement Only" },
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold
       )

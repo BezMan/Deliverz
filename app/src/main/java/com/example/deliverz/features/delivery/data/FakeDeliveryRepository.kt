@@ -75,7 +75,7 @@ constructor(
         errorMessage = null,
         path = path,
       )
-    tasks.value = tasks.value + task
+      tasks.value += task
     ensureQueueProcessor()
     return DeliveryResult.Success(task)
   }

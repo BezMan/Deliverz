@@ -118,7 +118,7 @@ constructor(
   }
 
   private fun startCountdown(taskId: String, initialSeconds: Long) {
-    mutableEtaCountdowns.value = mutableEtaCountdowns.value + (taskId to initialSeconds)
+      mutableEtaCountdowns.value += (taskId to initialSeconds)
     countdownJobs[taskId] =
       scope.launch {
         try {
@@ -133,19 +133,19 @@ constructor(
           }
         } finally {
           countdownJobs.remove(taskId)
-          mutableEtaCountdowns.value = mutableEtaCountdowns.value - taskId
+            mutableEtaCountdowns.value -= taskId
         }
       }
   }
 
   private fun decrementCountdown(taskId: String) {
     val current = mutableEtaCountdowns.value[taskId] ?: return
-    mutableEtaCountdowns.value = mutableEtaCountdowns.value + (taskId to maxOf(0, current - 1))
+      mutableEtaCountdowns.value += (taskId to maxOf(0, current - 1))
   }
 
   private fun removeCountdown(taskId: String) {
     countdownJobs.remove(taskId)?.cancel()
-    mutableEtaCountdowns.value = mutableEtaCountdowns.value - taskId
+      mutableEtaCountdowns.value -= taskId
   }
 }
 
