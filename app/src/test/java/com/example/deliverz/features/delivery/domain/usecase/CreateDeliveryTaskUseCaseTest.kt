@@ -2,11 +2,13 @@ package com.example.deliverz.features.delivery.domain.usecase
 
 import com.example.deliverz.core.domain.EstimateArrivalUseCase
 import com.example.deliverz.features.delivery.domain.FakeDeliveryRepository
-import com.example.deliverz.features.delivery.domain.model.GridPosition
+import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
+import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import com.example.deliverz.features.delivery.domain.result.DomainError
+import com.example.deliverz.core.pathfinding.AStarPathfinder
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -14,13 +16,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CreateDeliveryTaskUseCaseTest {
-  private val findShortestPathUseCase = FindShortestPathUseCase()
-  private val repository = FakeDeliveryRepository(findShortestPathUseCase)
-  private val useCase = CreateDeliveryTaskUseCase(repository, EstimateArrivalUseCase(findShortestPathUseCase))
+  private val pathfinder = AStarPathfinder()
+  private val repository = FakeDeliveryRepository(pathfinder)
+  private val useCase = CreateDeliveryTaskUseCase(repository, EstimateArrivalUseCase(pathfinder))
 
   @Test
   fun validInput_createsTaskWithQueuedStatus() = runTest {
-    val result = useCase.execute(Priority.HIGH, pharmacy, icu)
+    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, icu)
 
     val task = (result as DeliveryResult.Success).data
     assertEquals(TaskStatus.QUEUED, task.status)
@@ -28,7 +30,7 @@ class CreateDeliveryTaskUseCaseTest {
 
   @Test
   fun validInput_taskHasGeneratedId_notEmpty() = runTest {
-    val result = useCase.execute(Priority.HIGH, pharmacy, icu)
+    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, icu)
 
     val task = (result as DeliveryResult.Success).data
     assertTrue(task.id.isNotBlank())
@@ -36,7 +38,7 @@ class CreateDeliveryTaskUseCaseTest {
 
   @Test
   fun validInput_taskHasCorrectPriorityAndLocations() = runTest {
-    val result = useCase.execute(Priority.NORMAL, pharmacy, icu)
+    val result = useCase.execute(Priority.NORMAL, TaskType.PICKUP, "Package", pharmacy, icu)
 
     val task = (result as DeliveryResult.Success).data
     assertEquals(Priority.NORMAL, task.priority)
@@ -48,7 +50,7 @@ class CreateDeliveryTaskUseCaseTest {
   fun sameOriginAndDestinationCoordinates_returnsInvalidTaskError() = runTest {
     val sameCoordinates = pharmacy.copy(label = "Same spot, different label")
 
-    val result = useCase.execute(Priority.HIGH, pharmacy, sameCoordinates)
+    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, sameCoordinates)
 
     val error = (result as DeliveryResult.Error).error
     assertTrue(error is DomainError.InvalidTask)
@@ -56,7 +58,7 @@ class CreateDeliveryTaskUseCaseTest {
 
   @Test
   fun validInput_estimatedArrivalIsCalculated_notNull() = runTest {
-    val result = useCase.execute(Priority.HIGH, pharmacy, icu)
+    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, icu)
 
     val task = (result as DeliveryResult.Success).data
     assertNotNull(task.estimatedArrivalSeconds)

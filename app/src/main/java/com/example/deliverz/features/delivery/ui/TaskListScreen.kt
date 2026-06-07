@@ -1,9 +1,11 @@
 package com.example.deliverz.features.delivery.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +22,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -38,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -46,8 +50,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.deliverz.R
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
-import com.example.deliverz.features.delivery.domain.model.GridPosition
+import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
+import com.example.deliverz.features.delivery.domain.model.RobotState
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.theme.DeliverzTheme
@@ -55,6 +60,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
+
+private val Purple = Color(0xFF7E57C2)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,23 +97,12 @@ fun TaskListScreen(
 
   Scaffold(
     modifier = modifier,
-    topBar = {
-        Surface(tonalElevation = 4.dp) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Robot State", style = MaterialTheme.typography.titleMedium)
-                Text("Pos: (${robotState.currentPosition.x}, ${robotState.currentPosition.y}) | Cargo: ${robotState.inventory.size}/${robotState.maxCapacity}", style = MaterialTheme.typography.bodySmall)
-                if (robotState.inventory.isNotEmpty()) {
-                    Text("Items: ${robotState.inventory.joinToString()}", style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-    },
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
       FloatingActionButton(
         onClick = { showCreateSheet = true },
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        containerColor = Purple,
+        contentColor = Color.White
       ) {
         Icon(
           imageVector = Icons.Default.Add,
@@ -115,19 +111,48 @@ fun TaskListScreen(
       }
     }
   ) { padding ->
-    TaskListContent(
-      state = uiState,
-      etaCountdowns = etaCountdowns,
-      onPriorityToggle = { task ->
-        val newPriority = if (task.priority == Priority.HIGH) Priority.NORMAL else Priority.HIGH
-        viewModel.updatePriority(task.id, newPriority)
-      },
-      onRetryClick = { taskId -> viewModel.retryTask(taskId) },
-      onCancelClick = { taskId -> taskToCancel = taskId },
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(padding),
-    )
+    Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Surface(tonalElevation = 4.dp) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                // 1. Robot Dashboard Texts
+                Text("Robot Dashboard", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Pos: (${robotState.currentPosition.x}, ${robotState.currentPosition.y}) | Steps: ${robotState.totalStepsTaken}", 
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    "Cargo: ${robotState.inventory.size}/${robotState.maxCapacity} ${if (robotState.inventory.isNotEmpty()) "(${robotState.inventory.joinToString()})" else ""}", 
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // 2. Map View - Force Square and ensure it fits
+                val activeTask = (uiState as? DeliveryUiState.Success)?.tasks?.firstOrNull { it.status == TaskStatus.IN_TRANSIT || it.status == TaskStatus.DISPATCHED }
+                RobotMapView(
+                    robotPosition = robotState.currentPosition,
+                    activeTask = activeTask,
+                    locations = viewModel.mockLocations,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                )
+            }
+        }
+
+        TaskListContent(
+          state = uiState,
+          etaCountdowns = etaCountdowns,
+          onPriorityToggle = { task ->
+            val newPriority = if (task.priority == Priority.HIGH) Priority.NORMAL else Priority.HIGH
+            viewModel.updatePriority(task.id, newPriority)
+          },
+          onRetryClick = { taskId -> viewModel.retryTask(taskId) },
+          onCancelClick = { taskId -> taskToCancel = taskId },
+          modifier = Modifier.weight(1f),
+        )
+    }
   }
 
   if (showCreateSheet) {
@@ -235,9 +260,9 @@ private fun TaskSections(
     if (tasks.isEmpty()) {
       item { EmptyTasksMessage() }
     }
-    taskSection(activeTitle, active, etaCountdowns, onPriorityToggle, onRetryClick, onCancelClick)
-    taskSection(queuedTitle, queued, etaCountdowns, onPriorityToggle, onRetryClick, onCancelClick)
-    taskSection(historyTitle, history, etaCountdowns, onPriorityToggle, onRetryClick, onCancelClick)
+    taskSection(activeTitle, active, etaCountdowns, onPriorityToggle, onRetryClick, onCancelClick, false)
+    taskSection(queuedTitle, queued, etaCountdowns, onPriorityToggle, onRetryClick, onCancelClick, false)
+    taskSection(historyTitle, history, etaCountdowns, onPriorityToggle, onRetryClick, onCancelClick, true)
   }
 }
 
@@ -248,6 +273,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.taskSection(
   onPriorityToggle: (DeliveryTask) -> Unit,
   onRetryClick: (String) -> Unit,
   onCancelClick: (String) -> Unit,
+  isHistory: Boolean
 ) {
   if (tasks.isEmpty()) return
   item { SectionTitle(title) }
@@ -257,7 +283,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.taskSection(
       etaSeconds = etaCountdowns[task.id],
       onPriorityClick = { onPriorityToggle(task) },
       onRetryClick = { onRetryClick(task.id) },
-      onCancelClick = { onCancelClick(task.id) }
+      onCancelClick = { onCancelClick(task.id) },
+      isHistory = isHistory
     )
   }
 }
@@ -287,6 +314,7 @@ private fun TaskCard(
   onPriorityClick: () -> Unit,
   onRetryClick: () -> Unit,
   onCancelClick: () -> Unit,
+  isHistory: Boolean,
   modifier: Modifier = Modifier,
 ) {
   val isPriorityEnabled = task.status == TaskStatus.QUEUED || task.status == TaskStatus.DISPATCHED
@@ -322,31 +350,29 @@ private fun TaskCard(
       
       Text(
         text = "${task.origin.label ?: "(${task.origin.x}, ${task.origin.y})"} -> ${task.destination.label ?: "(${task.destination.x}, ${task.destination.y})"} ",
-        style = MaterialTheme.typography.bodyMedium
+        style = MaterialTheme.typography.bodyLarge
       )
 
       if (task.status == TaskStatus.IN_TRANSIT) {
-        val currentPos = task.currentPosition
-        if (currentPos != null) {
-          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-              text = "Position: (${currentPos.x}, ${currentPos.y}) | Steps Left: ${task.remainingSteps}",
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.secondary
-            )
-            androidx.compose.material3.LinearProgressIndicator(
-              progress = { task.progress },
-              modifier = Modifier.fillMaxWidth(),
-            )
-          }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text(
+            text = "Steps Left: ${task.remainingSteps}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary
+          )
+          androidx.compose.material3.LinearProgressIndicator(
+            progress = { task.progress },
+            modifier = Modifier.fillMaxWidth(),
+          )
         }
       }
 
       if (task.completedAt != null) {
-        Column {
-          Text(text = "Started: ${task.createdAt.formatTime()}", style = MaterialTheme.typography.labelSmall)
-          Text(text = "Finished: ${task.completedAt.formatTime()}", style = MaterialTheme.typography.labelSmall)
-        }
+        Text(
+          text = "${task.createdAt.formatTime()} - ${task.completedAt.formatTime()}", 
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
       }
 
       Row(
@@ -355,19 +381,21 @@ private fun TaskCard(
         verticalAlignment = Alignment.CenterVertically
       ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-          AssistChip(
-            onClick = onPriorityClick,
-            label = { Text(task.priority.label()) },
-            enabled = isPriorityEnabled,
-            colors = if (task.priority == Priority.HIGH) {
-              AssistChipDefaults.assistChipColors(
-                labelColor = MaterialTheme.colorScheme.error,
-                disabledLabelColor = MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+          if (!isHistory) {
+              AssistChip(
+                onClick = onPriorityClick,
+                label = { Text(task.priority.label()) },
+                enabled = isPriorityEnabled,
+                colors = if (task.priority == Priority.HIGH) {
+                  AssistChipDefaults.assistChipColors(
+                    labelColor = MaterialTheme.colorScheme.error,
+                    disabledLabelColor = MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+                  )
+                } else {
+                  AssistChipDefaults.assistChipColors()
+                }
               )
-            } else {
-              AssistChipDefaults.assistChipColors()
-            }
-          )
+          }
           val eta = etaText(task, etaSeconds)
           if (eta.isNotEmpty()) {
             Text(
@@ -444,7 +472,11 @@ private fun StatusBadge(status: TaskStatus) {
 @Composable
 private fun etaText(task: DeliveryTask, etaSeconds: Long?): String =
   when (task.status) {
-    TaskStatus.IN_TRANSIT -> stringResource(R.string.eta_value, (etaSeconds ?: 0).formatEta())
+    TaskStatus.IN_TRANSIT -> {
+        if (etaSeconds != null && etaSeconds > 0) {
+            stringResource(R.string.eta_value, etaSeconds.formatEta())
+        } else ""
+    }
     TaskStatus.DISPATCHED -> stringResource(R.string.eta_value, (task.estimatedArrivalSeconds ?: 0).formatEta())
     else -> ""
   }

@@ -1,7 +1,7 @@
 package com.example.deliverz.features.delivery.domain
 
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
-import com.example.deliverz.features.delivery.domain.model.GridPosition
+import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.RobotState
 import com.example.deliverz.features.delivery.domain.model.TaskType

@@ -1,5 +1,6 @@
 package com.example.deliverz.features.delivery.domain.model
 
+import com.example.deliverz.core.pathfinding.GridPosition
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -18,10 +19,15 @@ data class DeliveryTask(
   val retryCount: Int = 0,
   val errorMessage: String? = null,
   val path: List<GridPosition> = emptyList(),
+  val servicePath: List<GridPosition> = emptyList(),
   val currentPathIndex: Int = 0,
 ) {
-  val currentPosition: GridPosition? = path.getOrNull(currentPathIndex)
-  val totalSteps: Int = path.size
-  val remainingSteps: Int = (path.size - currentPathIndex).coerceAtLeast(0)
+  val currentPosition: GridPosition? = if (currentPathIndex < servicePath.size) {
+    servicePath.getOrNull(currentPathIndex)
+  } else {
+    path.getOrNull(currentPathIndex - servicePath.size)
+  }
+  val totalSteps: Int = servicePath.size + path.size
+  val remainingSteps: Int = (totalSteps - currentPathIndex).coerceAtLeast(0)
   val progress: Float = if (totalSteps > 1) currentPathIndex.toFloat() / (totalSteps - 1) else 0f
 }

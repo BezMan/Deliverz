@@ -3,10 +3,10 @@ package com.example.deliverz.features.delivery.domain.usecase
 import com.example.deliverz.core.domain.EstimateArrivalUseCase
 import com.example.deliverz.features.delivery.domain.DeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
-import com.example.deliverz.features.delivery.domain.model.GridPosition
+import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskType
-import com.example.deliverz.features.delivery.domain.model.hasSameCoordinatesAs
+import com.example.deliverz.core.pathfinding.hasSameCoordinatesAs
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import com.example.deliverz.features.delivery.domain.result.DomainError
 import javax.inject.Inject

@@ -1,10 +1,11 @@
 package com.example.deliverz.features.delivery.data
 
-import com.example.deliverz.features.delivery.domain.model.GridPosition
+import com.example.deliverz.core.pathfinding.AStarPathfinder
+import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
+import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
-import com.example.deliverz.features.delivery.domain.usecase.FindShortestPathUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -17,7 +18,7 @@ class FakeDeliveryRepositoryTest {
   fun createTask_addsQueuedTask() = runTest {
     val repository = repository(backgroundScope)
 
-    val result = repository.createTask(Priority.HIGH, pharmacy, icu, estimatedArrivalSeconds = 1)
+    val result = repository.createTask(Priority.HIGH, TaskType.PICKUP, "test", pharmacy, icu, estimatedArrivalSeconds = 1)
 
     val task = (result as DeliveryResult.Success).data
     assertEquals(TaskStatus.QUEUED, task.status)
@@ -26,7 +27,7 @@ class FakeDeliveryRepositoryTest {
   @Test
   fun retryTask_preservesIdAndMovesTaskBackToQueued() = runTest {
     val repository = repository(backgroundScope)
-    val taskResult = repository.createTask(Priority.HIGH, pharmacy, icu, 1)
+    val taskResult = repository.createTask(Priority.HIGH, TaskType.PICKUP, "test", pharmacy, icu, 1)
     val task = (taskResult as DeliveryResult.Success).data
     
     val result = repository.retryTask(task.id)
@@ -41,7 +42,7 @@ class FakeDeliveryRepositoryTest {
   private fun repository(
     scope: CoroutineScope,
   ): FakeDeliveryRepository =
-    FakeDeliveryRepository(scope, FindShortestPathUseCase())
+    FakeDeliveryRepository(scope, AStarPathfinder())
 
   private companion object {
     val pharmacy = GridPosition(10, 15, "Pharmacy")

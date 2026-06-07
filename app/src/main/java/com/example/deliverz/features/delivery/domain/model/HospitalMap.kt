@@ -1,5 +1,7 @@
 package com.example.deliverz.features.delivery.domain.model
 
+import com.example.deliverz.core.pathfinding.GridPosition
+
 object HospitalMap {
   const val GRID_SIZE = 100
 

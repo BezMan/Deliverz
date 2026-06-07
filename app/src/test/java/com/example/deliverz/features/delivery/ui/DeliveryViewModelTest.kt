@@ -2,13 +2,14 @@ package com.example.deliverz.features.delivery.ui
 
 import com.example.deliverz.core.domain.EstimateArrivalUseCase
 import com.example.deliverz.features.delivery.domain.FakeDeliveryRepository
-import com.example.deliverz.features.delivery.domain.model.GridPosition
+import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
+import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.usecase.CreateDeliveryTaskUseCase
-import com.example.deliverz.features.delivery.domain.usecase.FindShortestPathUseCase
 import com.example.deliverz.features.delivery.domain.usecase.RetryDeliveryTaskUseCase
 import com.example.deliverz.features.delivery.domain.usecase.UpdateTaskPriorityUseCase
+import com.example.deliverz.core.pathfinding.AStarPathfinder
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,7 +52,7 @@ class DeliveryViewModelTest {
     val event = async { viewModel.events.first() }
     runCurrent()
 
-    viewModel.createTask(Priority.HIGH, pharmacy, icu)
+    viewModel.createTask(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, icu)
     runCurrent()
 
     assertTrue(event.await() is UiEvent.TaskCreated)
@@ -63,7 +64,7 @@ class DeliveryViewModelTest {
     val event = async { viewModel.events.first() }
     runCurrent()
 
-    viewModel.createTask(Priority.HIGH, pharmacy, pharmacy.copy(label = "Same place"))
+    viewModel.createTask(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, pharmacy.copy(label = "Same place"))
     runCurrent()
 
     assertEquals(UiEvent.ShowSnackbar("Origin and destination must differ"), event.await())
@@ -99,15 +100,17 @@ class DeliveryViewModelTest {
   private fun viewModel(
     repository: FakeDeliveryRepository = FakeDeliveryRepository(),
     scope: kotlinx.coroutines.CoroutineScope? = null,
-  ): DeliveryViewModel =
-    DeliveryViewModel(
-      createTaskUseCase = CreateDeliveryTaskUseCase(repository, EstimateArrivalUseCase(FindShortestPathUseCase())),
+  ): DeliveryViewModel {
+    val pathfinder = AStarPathfinder()
+    return DeliveryViewModel(
+      createTaskUseCase = CreateDeliveryTaskUseCase(repository, EstimateArrivalUseCase(pathfinder)),
       updateTaskPriorityUseCase = UpdateTaskPriorityUseCase(repository),
       retryDeliveryTaskUseCase = RetryDeliveryTaskUseCase(repository),
       repository = repository,
       ioDispatcher = dispatcher,
       externalScope = scope,
     )
+  }
 
   private companion object {
     val pharmacy = GridPosition(10, 15, "Pharmacy")

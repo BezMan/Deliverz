@@ -1,12 +1,12 @@
 package com.example.deliverz.core.domain
 
-import com.example.deliverz.features.delivery.domain.model.GridPosition
-import com.example.deliverz.features.delivery.domain.usecase.FindShortestPathUseCase
+import com.example.deliverz.core.pathfinding.AStarPathfinder
+import com.example.deliverz.core.pathfinding.GridPosition
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class EstimateArrivalUseCaseTest {
-  private val useCase = EstimateArrivalUseCase(FindShortestPathUseCase())
+  private val useCase = EstimateArrivalUseCase(AStarPathfinder())
 
   @Test
   fun sameFloor_knownCoords_returnsCorrectDuration() {

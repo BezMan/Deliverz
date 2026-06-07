@@ -30,11 +30,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.deliverz.R
 import com.example.deliverz.core.domain.EstimateArrivalUseCase
-import com.example.deliverz.features.delivery.domain.model.GridPosition
+import com.example.deliverz.core.pathfinding.AStarPathfinder
+import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskType
-import com.example.deliverz.features.delivery.domain.model.hasSameCoordinatesAs
-import com.example.deliverz.features.delivery.domain.usecase.FindShortestPathUseCase
+import com.example.deliverz.core.pathfinding.hasSameCoordinatesAs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,7 +45,7 @@ fun CreateTaskBottomSheet(
   availableInventory: List<String>,
   sheetState: SheetState,
   modifier: Modifier = Modifier,
-  estimateArrival: EstimateArrivalUseCase = EstimateArrivalUseCase(FindShortestPathUseCase()),
+  estimateArrival: EstimateArrivalUseCase = EstimateArrivalUseCase(AStarPathfinder()),
 ) {
   var selectedPriority by remember { mutableStateOf(Priority.NORMAL) }
   var selectedType by remember { mutableStateOf(TaskType.PICKUP) }
