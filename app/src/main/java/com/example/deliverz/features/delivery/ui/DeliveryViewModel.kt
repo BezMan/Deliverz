@@ -8,7 +8,9 @@ import com.example.deliverz.features.delivery.domain.DeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
 import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
+import com.example.deliverz.features.delivery.domain.model.RobotState
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
+import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import com.example.deliverz.features.delivery.domain.result.DomainError
 import com.example.deliverz.features.delivery.domain.usecase.CreateDeliveryTaskUseCase
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -51,10 +54,21 @@ constructor(
   private val mutableEtaCountdowns = MutableStateFlow<Map<String, Long>>(emptyMap())
   val etaCountdowns: StateFlow<Map<String, Long>> = mutableEtaCountdowns
 
+  val robotState: StateFlow<RobotState> = repository.observeRobotState()
+    .stateIn(scope, SharingStarted.WhileSubscribed(5000), RobotState(GridPosition(1,1), emptyList()))
+
   val mockLocations: List<GridPosition> = repository.getMockLocations()
 
   private val eventsChannel = Channel<UiEvent>(Channel.BUFFERED)
   val events = eventsChannel.receiveAsFlow()
+
+  // Logic for UI reservations
+  val availableForDropOff: StateFlow<List<String>> = 
+    combine(robotState, repository.observeAllTasks()) { robot, tasks ->
+        val targetedForDropOff = tasks.filter { it.status != TaskStatus.DELIVERED && it.status != TaskStatus.FAILED && it.type == TaskType.DROP_OFF }
+            .map { it.packageName }
+        robot.inventory - targetedForDropOff.toSet()
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5000), emptyList())
 
   private val countdownJobs = mutableMapOf<String, Job>()
   private var latestTasks = emptyList<DeliveryTask>()
@@ -74,9 +88,9 @@ constructor(
     }
   }
 
-  fun createTask(priority: Priority, origin: GridPosition, destination: GridPosition) {
+  fun createTask(priority: Priority, type: TaskType, packageName: String, origin: GridPosition, destination: GridPosition) {
     scope.launch {
-      when (val result = withContext(ioDispatcher) { createTaskUseCase.execute(priority, origin, destination) }) {
+      when (val result = withContext(ioDispatcher) { createTaskUseCase.execute(priority, type, packageName, origin, destination) }) {
         is DeliveryResult.Success -> eventsChannel.send(UiEvent.TaskCreated(result.data.id))
         is DeliveryResult.Error -> eventsChannel.send(UiEvent.ShowSnackbar(result.error.message()))
       }

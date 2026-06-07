@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -48,6 +49,7 @@ import com.example.deliverz.features.delivery.domain.model.DeliveryTask
 import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
+import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.theme.DeliverzTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,7 +63,10 @@ fun TaskListScreen(
   viewModel: DeliveryViewModel = hiltViewModel(),
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val robotState by viewModel.robotState.collectAsStateWithLifecycle()
   val etaCountdowns by viewModel.etaCountdowns.collectAsStateWithLifecycle()
+  val availableInventory by viewModel.availableForDropOff.collectAsStateWithLifecycle()
+  
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
 
@@ -85,6 +90,17 @@ fun TaskListScreen(
 
   Scaffold(
     modifier = modifier,
+    topBar = {
+        Surface(tonalElevation = 4.dp) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Robot State", style = MaterialTheme.typography.titleMedium)
+                Text("Pos: (${robotState.currentPosition.x}, ${robotState.currentPosition.y}) | Cargo: ${robotState.inventory.size}/${robotState.maxCapacity}", style = MaterialTheme.typography.bodySmall)
+                if (robotState.inventory.isNotEmpty()) {
+                    Text("Items: ${robotState.inventory.joinToString()}", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    },
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
       FloatingActionButton(
@@ -117,10 +133,11 @@ fun TaskListScreen(
   if (showCreateSheet) {
     CreateTaskBottomSheet(
       onDismiss = { showCreateSheet = false },
-      onSubmit = { priority, origin, destination ->
-        viewModel.createTask(priority, origin, destination)
+      onSubmit = { priority, type, name, origin, destination ->
+        viewModel.createTask(priority, type, name, origin, destination)
       },
       locations = viewModel.mockLocations,
+      availableInventory = availableInventory,
       sheetState = sheetState
     )
   }
@@ -298,8 +315,14 @@ private fun TaskCard(
       }
 
       Text(
+        text = "${task.type.name}: ${task.packageName}",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold
+      )
+      
+      Text(
         text = "${task.origin.label ?: "(${task.origin.x}, ${task.origin.y})"} -> ${task.destination.label ?: "(${task.destination.x}, ${task.destination.y})"} ",
-        style = MaterialTheme.typography.bodyLarge
+        style = MaterialTheme.typography.bodyMedium
       )
 
       if (task.status == TaskStatus.IN_TRANSIT) {
@@ -499,6 +522,8 @@ private fun sampleTask(
     id = id,
     createdAt = System.currentTimeMillis(),
     priority = priority,
+    type = TaskType.PICKUP,
+    packageName = "Meds A",
     origin = GridPosition(10, 15, "Pharmacy"),
     destination = GridPosition(60, 70, "ICU"),
     status = status,

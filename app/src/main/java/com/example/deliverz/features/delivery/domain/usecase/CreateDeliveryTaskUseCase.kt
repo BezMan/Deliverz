@@ -5,6 +5,7 @@ import com.example.deliverz.features.delivery.domain.DeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
 import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
+import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.model.hasSameCoordinatesAs
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import com.example.deliverz.features.delivery.domain.result.DomainError
@@ -18,14 +19,20 @@ constructor(
 ) {
   suspend fun execute(
     priority: Priority,
+    type: TaskType,
+    packageName: String,
     origin: GridPosition,
     destination: GridPosition,
   ): DeliveryResult<DeliveryTask> {
     if (origin.hasSameCoordinatesAs(destination)) {
       return DeliveryResult.Error(DomainError.InvalidTask("Origin and destination must differ"))
     }
+    
+    if (packageName.isBlank()) {
+        return DeliveryResult.Error(DomainError.InvalidTask("Package name cannot be empty"))
+    }
 
     val etaSeconds = estimateArrival.execute(origin, destination).inWholeSeconds
-    return repository.createTask(priority, origin, destination, etaSeconds)
+    return repository.createTask(priority, type, packageName, origin, destination, etaSeconds)
   }
 }

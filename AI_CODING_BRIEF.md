@@ -1,102 +1,68 @@
-# AI Coding Brief
+# AI Coding Brief - Hospital Robot Delivery Dispatcher
 
 Use this brief when generating the Android app implementation.
 
 ## Context
-
-Build a simplified Android hospital robot delivery dispatcher app for an
-interview assignment. The goal is to demonstrate architecture, state
-management, async/realtime handling, error handling, queue management, and
-clear testing. Do not overbuild infrastructure.
+Build a simplified Android hospital robot delivery dispatcher app for an interview assignment. The goal is to demonstrate architecture, state management, algorithmic pathfinding (A*), and inventory management.
 
 ## Stack
-
-- Kotlin
-- Jetpack Compose and Material3
-- Hilt
-- Kotlin Flow and Coroutines
-- ViewModel, StateFlow, Channel for one-shot events
-- JUnit 4 and kotlinx-coroutines-test
-- Timber
+- Kotlin, Coroutines, Flow
+- Jetpack Compose & Material3
+- Hilt (Dependency Injection)
+- ViewModel, StateFlow, Channel
 - Single Android module
 - Min SDK 26, target SDK 36
 
-## Package Structure
-
-```text
-com.example.deliverz
-  features/delivery/
-    ui/       - screens, ViewModels, UiState, UiEvent, composables
-    domain/   - delivery use cases, models, repository interface, result types
-    data/     - FakeDeliveryRepository, fake queue processor, mock data
-  core/
-    di/       - Hilt modules, CoroutineModule, ApplicationScope
-    domain/   - EstimateArrivalUseCase
-    util/     - RobotConstants, extensions
-```
-
-## Hard Rules
-
-1. Write domain, queue, retry, and ViewModel tests before implementation.
-2. Do not put business logic in ViewModels or Composables.
-3. Do not use LiveData.
-4. Do not hardcode Dispatchers. Inject dispatchers with Hilt qualifiers.
-5. Do not use GlobalScope.
-6. Use an injected application-level `CoroutineScope` for the singleton
-   repository queue processor.
-7. Use `Channel<UiEvent>` for snackbars and confirmations.
-8. Keep `FakeDeliveryRepository` as `@Singleton`.
-9. Use `@Binds` for repository interface binding.
-10. Do not add Room, Retrofit, or real network dependencies.
-11. Prefer small focused files. Split files when they become hard to scan.
-12. Put UI strings in `strings.xml`.
-13. Add Compose previews for meaningful UI states.
-14. Icons need content descriptions unless decorative.
+## Environment & Pathfinding
+- **The Map**: A single-floor 2D grid of 100x100 tiles (X: 1-100, Y: 1-100).
+- **Structural Obstacles**: `HospitalMap` defines a static set of `GridPosition` blocked nodes (walls, pillars).
+- **Algorithm**: `FindShortestPathUseCase` implements A* to calculate tile-by-tile paths avoiding blocked nodes.
+- **Simulation**: Robot moves at 4 tiles/second (`250ms` delay per tile).
 
 ## Domain Types
 
 ```kotlin
+data class GridPosition(
+    val x: Int,
+    val y: Int,
+    val label: String? = null
+) // Equality/HashCode based only on x,y
+
 data class DeliveryTask(
     val id: String,
     val createdAt: Long,
+    val completedAt: Long? = null,
     val priority: Priority,
-    val origin: Location,
-    val destination: Location,
+    val type: TaskType,
+    val packageName: String,
+    val origin: GridPosition,
+    val destination: GridPosition,
     val status: TaskStatus,
-    val assignedRobotId: String?,
-    val estimatedArrivalSeconds: Long?,
-    val retryCount: Int = 0,
-    val errorMessage: String?
+    val path: List<GridPosition>,
+    val currentPathIndex: Int,
+    val errorMessage: String? = null
 )
 
-data class Location(
-    val label: String,
-    val x: Double,
-    val y: Double,
-    val floor: Int?
-)
-
-enum class TaskStatus {
-    QUEUED, DISPATCHED, IN_TRANSIT, STUCK, DELIVERED, FAILED
-}
-
+enum class TaskStatus { QUEUED, DISPATCHED, IN_TRANSIT, DELIVERED, FAILED }
+enum class TaskType { PICKUP, DROP_OFF }
 enum class Priority { HIGH, NORMAL }
 
-sealed class DeliveryResult<out T> {
-    data class Success<T>(val data: T) : DeliveryResult<T>()
-    data class Error(val error: DomainError) : DeliveryResult<Nothing>()
-}
-
-sealed class DomainError {
-    object TaskNotFound : DomainError()
-    data class InvalidTask(val reason: String) : DomainError()
-    data class InvalidPriorityChange(val reason: String) : DomainError()
-    object RobotUnavailable : DomainError()
-}
+data class RobotState(
+    val currentPosition: GridPosition,
+    val inventory: List<String>,
+    val maxCapacity: Int = 5
+)
 ```
 
-Same-origin-and-destination validation compares coordinates and floor only, not
-the display label.
+## Robot State & Inventory Rules
+- **Robot Singleton**: `FakeDeliveryRepository` manages a single `RobotState` that persists across the app lifecycle.
+- **Task Types**:
+    - `PICKUP`: Robot travels to origin, "picks up" `packageName`, adds to `inventory`.
+    - `DROP_OFF`: Robot travels to destination, "drops off" `packageName`, removes from `inventory`.
+- **Reservation Logic**:
+    - A package cannot be picked up if a `QUEUED/ACTIVE` task already targets it.
+    - A package can only be dropped off if it is in the robot's `inventory` and not already targeted by a `QUEUED/ACTIVE` drop-off task.
+- **Path Continuity**: When a task starts, the robot calculates the path from its **current physical position** to the task's destination (via the origin for pickups).
 
 ## Repository Contract
 
@@ -104,156 +70,33 @@ the display label.
 interface DeliveryRepository {
     suspend fun createTask(
         priority: Priority,
-        origin: Location,
-        destination: Location,
-        estimatedArrivalSeconds: Long
+        type: TaskType,
+        packageName: String,
+        origin: GridPosition,
+        destination: GridPosition
     ): DeliveryResult<DeliveryTask>
 
     fun observeAllTasks(): Flow<List<DeliveryTask>>
-
-    suspend fun updatePriority(
-        taskId: String,
-        newPriority: Priority
-    ): DeliveryResult<Unit>
-
+    fun observeRobotState(): Flow<RobotState>
+    
+    suspend fun updatePriority(taskId: String, newPriority: Priority): DeliveryResult<Unit>
+    suspend fun cancelTask(taskId: String): DeliveryResult<Unit>
     suspend fun retryTask(taskId: String): DeliveryResult<DeliveryTask>
-
-    fun getMockLocations(): List<Location>
+    fun getMockLocations(): List<GridPosition>
 }
 ```
 
-The repository should not depend on use cases. Use cases depend on the
-repository.
-
-## Use Cases
-
-- `EstimateArrivalUseCase` in `core/domain`
-- `CreateDeliveryTaskUseCase`
-- `UpdateTaskPriorityUseCase`
-- `RetryDeliveryTaskUseCase`
-- Optional: `GetMockLocationsUseCase`
-
-`CreateDeliveryTaskUseCase` validates same coordinates/floor, calculates ETA
-with `EstimateArrivalUseCase`, and passes `estimatedArrivalSeconds` into the
-repository. Same coordinates/floor returns `DomainError.InvalidTask`.
-
-`UpdateTaskPriorityUseCase` rules:
-
-- `QUEUED`: allowed
-- `DISPATCHED`: allowed
-- `IN_TRANSIT`: rejected, "Robot already en route"
-- `STUCK`: rejected, "Robot is re-routing"
-- `DELIVERED`: rejected, "Task already completed"
-- `FAILED`: rejected, "Task already completed"
-- Unknown id: `TaskNotFound`
-
-`RetryDeliveryTaskUseCase` rules:
-
-- Only `FAILED` tasks can retry.
-- Preserve the same task id.
-- Preserve current priority.
-- Move the task back to `QUEUED`.
-- Increment `retryCount`.
-- Clear `errorMessage`.
-
-## Fake Repository Behavior
-
-`FakeDeliveryRepository` owns one queue processor job. `createTask()` only adds
-a `QUEUED` task. The processor starts the next queued task when there is no
-active task.
-
-Active statuses are `DISPATCHED`, `IN_TRANSIT`, and `STUCK`. Only one task may
-be active at a time.
-
-Selection order:
-
-1. `HIGH` before `NORMAL`
-2. oldest `createdAt` first
-
-Lifecycle:
-
-```text
-QUEUED
-  -> DISPATCHED
-  -> IN_TRANSIT
-  -> DELIVERED
-```
-
-Optional obstacle scenarios:
-
-```text
-IN_TRANSIT -> STUCK -> IN_TRANSIT -> DELIVERED
-IN_TRANSIT -> STUCK -> FAILED
-```
-
-When a task becomes `DELIVERED` or `FAILED`, the robot is available and the next
-queued task can start.
-
-Inject deterministic scenario/random providers so tests and screenshots can
-force normal, stuck-recovered, and stuck-failed flows.
-
-## ETA Rules
-
-ETA is normal travel time only. It does not include future stuck time.
-
-- Start countdown when task becomes `IN_TRANSIT`.
-- Pause countdown while task is `STUCK`.
-- Resume from remaining time when task returns to `IN_TRANSIT`.
-- Remove countdown when task becomes `DELIVERED` or `FAILED`.
-
 ## UI Requirements
-
-Sections are ordered:
-
-1. Active: `STUCK`, `IN_TRANSIT`, `DISPATCHED`
-2. Queued: `QUEUED`
-3. History: `FAILED`, `DELIVERED`
-
-Within Active, show `STUCK` first to surface problems.
-
-Task card:
-
-- ID and status badge
-- origin to destination labels with floors
-- priority chip
-- ETA countdown for `IN_TRANSIT`
-- paused ETA marker for `STUCK`
-- error message and Retry button for `FAILED`
-
-Priority chip is enabled for `QUEUED` and `DISPATCHED`, disabled otherwise.
-
-Create task:
-
-- Use `ModalBottomSheet`, not a separate nav destination.
-- Origin and destination dropdowns use mock locations.
-- Submit disabled if selected origin/destination have the same coordinates and
-  floor.
-- Domain validation still enforces the same rule.
-- Show live ETA preview.
-
-## Revised Git Steps
-
-Keep the TDD approach for domain, queue, and ViewModel logic. That is the
-strongest interview signal. To get visible UI sooner, add a lightweight UI
-checkpoint after the ViewModel instead of skipping tests.
-
-1. `feat: project setup - package structure, Hilt, dispatchers`
-2. `feat: domain layer - models, repository contract, result types`
-3. `feat: EstimateArrivalUseCase with unit tests (TDD)`
-4. `feat: create task use case with unit tests (TDD)`
-5. `feat: update priority use case with unit tests (TDD)`
-6. `feat: retry task use case with unit tests (TDD)`
-7. `feat: fake repository queue processor with unit tests`
-8. `feat: ViewModel state and events with unit tests`
-9. `feat: minimal task list UI with real ViewModel data`
-10. `feat: create task bottom sheet with ETA preview`
-11. `feat: priority toggle and reactive sorting`
-12. `feat: stuck state UI and paused ETA countdown`
-13. `feat: failed state and retry action`
-14. `docs: README, screenshots, screen recording`
-
-Runnable checkpoints:
-
-- After step 8: app logic can be exercised through tests.
-- After step 9: real app UI is visible with live repository data.
-- After step 10: end-to-end task creation is demonstrable.
+- **Task List**: 
+    - Active: `IN_TRANSIT`, `DISPATCHED`
+    - Queued: `QUEUED` (Sorted by Priority then CreatedAt)
+    - History: `DELIVERED`, `FAILED` (Sorted by `completedAt` Descending)
+- **Active Card**: Shows ID, status, path (Origin -> Destination), real-time vector `(x, y)`, steps remaining, and a `LinearProgressIndicator`.
+- **History Card**: Shows ID, status, package name, and "Started/Finished" timestamps.
+- **Create Task Bottom Sheet**:
+    - Single anchored height (`skipPartiallyExpanded = true`).
+    - Toggle for `PICKUP` vs `DROP_OFF`.
+    - `PICKUP`: User types `packageName` via TextField.
+    - `DROP_OFF`: User selects from filtered `inventory` via Dropdown.
+    - Live ETA preview based on A* path length.
+- **Cancel Flow**: Confirmation dialog ("Are you sure?") before removing any non-completed task.
