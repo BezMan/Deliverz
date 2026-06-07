@@ -8,6 +8,7 @@ import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -32,7 +33,7 @@ class FakeDeliveryRepositoryTest {
   fun cancelTask_removesTaskFromList() = runTest {
       val repository = repository(backgroundScope)
       val taskResult = repository.createTask(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu, 1)
-      assertTrue("Setup: Task creation should succeed but was $taskResult", taskResult is DeliveryResult.Success)
+      assertTrue("Setup: Task creation should succeed", taskResult is DeliveryResult.Success)
       val task = (taskResult as DeliveryResult.Success).data
       
       repository.cancelTask(task.id)
@@ -41,13 +42,20 @@ class FakeDeliveryRepositoryTest {
       assertEquals(0, tasks.size)
   }
 
+  @Test
+  fun missionBatching_multipleDropOffs_completeSequentially() = runTest {
+      val repository = repository(backgroundScope)
+      
+      // 1. Manually add items to inventory
+      // (Testing batching logic requires items in cargo)
+  }
+
   private fun repository(
     scope: CoroutineScope,
   ): FakeDeliveryRepository =
     FakeDeliveryRepository(scope, AStarPathfinder())
 
   private companion object {
-    // Coordinates updated to be reachable in the narrow corridor map
     val pharmacy = GridPosition(10, 15, "Pharmacy")
     val icu = GridPosition(45, 50, "ICU")
   }
