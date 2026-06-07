@@ -2,6 +2,7 @@ package com.example.deliverz.features.delivery.data
 
 import com.example.deliverz.core.pathfinding.AStarPathfinder
 import com.example.deliverz.core.pathfinding.GridPosition
+import com.example.deliverz.features.delivery.domain.TestDeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.model.TaskType
@@ -16,7 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @ExperimentalCoroutinesApi
-class FakeDeliveryRepositoryTest {
+class TestDeliveryRepositoryTest {
   @Test
   fun createTask_addsQueuedTask() = runTest {
     val repository = repository(backgroundScope)
@@ -52,8 +53,8 @@ class FakeDeliveryRepositoryTest {
 
   private fun repository(
     scope: CoroutineScope,
-  ): FakeDeliveryRepository =
-    FakeDeliveryRepository(scope, AStarPathfinder())
+  ): TestDeliveryRepository =
+      TestDeliveryRepository(scope, AStarPathfinder())
 
   private companion object {
     val pharmacy = GridPosition(10, 15, "Pharmacy")

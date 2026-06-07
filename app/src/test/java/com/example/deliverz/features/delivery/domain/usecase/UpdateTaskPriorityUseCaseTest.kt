@@ -1,6 +1,6 @@
 package com.example.deliverz.features.delivery.domain.usecase
 
-import com.example.deliverz.features.delivery.domain.FakeDeliveryRepository
+import com.example.deliverz.features.delivery.domain.TestDeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.model.TaskType
@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class UpdateTaskPriorityUseCaseTest {
-  private val repository = FakeDeliveryRepository()
+  private val repository = TestDeliveryRepository()
   private val useCase = UpdateTaskPriorityUseCase(repository)
 
   @Test

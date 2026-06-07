@@ -1,48 +1,63 @@
-# Deliverz - Hospital Robot Dispatcher
+# Deliverz - Autonomous Hospital Robot Dispatcher
 
-Deliverz is a high-fidelity hospital robot delivery dispatcher app designed to demonstrate clean architecture, reactive state management, and algorithmic pathfinding on a 100x100 grid.
+Deliverz is a high-fidelity logistics simulation demonstrating modern Android development practices. It features a physics-based grid environment where an autonomous robot performs multi-category package deliveries using real-time A* pathfinding.
 
-## Core Features
+---
 
-### 1. Visual Simulation & Grid-Based Pathfinding (A*)
-The app features a real-time visual dashboard driven by a custom `Canvas` grid.
-- **Structural Blueprint**: A complex hospital floor plan with narrow corridors and strategic doorways is defined in `HospitalMap`.
-- **A* Algorithm**: High-performance shortest-path calculation that accounts for structural obstacles.
-- **Dual-Path Visualization**: 
-    - **Service Path (Dashed)**: Shows the robot moving "empty" to its next starting point.
-    - **Delivery Path (Solid)**: Shows the robot carrying its cargo to the destination.
-- **Smooth Animation**: Uses `animateOffsetAsState` to provide fluid, 60fps movement interpolation between discrete grid coordinates.
+## 1. Business Objectives & Considerations
+In a busy hospital, logistics efficiency directly impacts patient care. This app simulates a dispatcher that optimizes robot movement to reduce "dead travel" (moving without cargo).
+*   **Operational Efficiency**: The system prioritizes tasks not just by time, but by physical proximity using A* distance, ensuring the robot picks the most "sensible" next job.
+*   **Resource Constraints**: Strictly enforces a 5-item cargo limit, simulating physical payload capacity.
+*   **Mission Criticality**: Supports different priority levels, ensuring high-priority medical supplies bypass the standard proximity-based queue.
 
-### 2. Intelligent Robot Dispatcher
-A persistent `RobotState` tracks the robot's physical status, total distance traveled, and cargo.
-- **Mission Batching**: The robot intelligently completes multiple "Drop-off" tasks at once if they target the same destination, minimizing idle travel.
-- **Smart Selection**: For Normal priority tasks, the robot selects the next assignment based on **actual A* distance** from its current position to the task origin.
-- **Inventory Management**: Tracks specific package categories (Medication, Food, etc.) with a strict **5-item cargo limit**.
-- **Dynamic Task Types**:
-    - **Delivery**: Pick up at A, Deliver to B.
-    - **Pick up**: Travel to A and stay there to await further tasks.
-    - **Drop off**: Deliver an item already in cargo to B.
+## 2. Technical Architecture
+The project follows **Clean Architecture** principles with a clear separation of concerns.
 
-### 3. Reactive Dashboard UI
-- **Singleton Map Header**: A fixed, square grid visualization at the top of the screen provides a bird's-eye view of all operations.
-- **Contextual Form**: The creation sheet reacts to the selected task type, locking or pre-filling coordinates (e.g., auto-setting the robot's current position as the start for drop-offs).
-- **Condensed History**: Optimized history cards that maximize vertical data density by removing redundant metadata and combining start/end times into a single line.
+### Code Organization
+*   **`core.pathfinding`**: A pure Kotlin module containing the A* algorithm and structural map data. Decoupled from Android for 100% testability.
+*   **`features.delivery.domain`**: Business rules, task lifecycle states, and repository interfaces.
+*   **`features.delivery.data`**: The `SimulatedDeliveryRepository` which acts as the "heart" of the app, running the real-time movement loops.
+*   **`features.delivery.ui`**: Stateless Compose components driven by a reactive ViewModel.
 
-## Technical Architecture
+### Data Flow & State Management
+*   **Unidirectional Data Flow (UDF)**: The repository maintains a `MutableStateFlow` of the `RobotState`. Any movement update triggers a cascade that flows through the ViewModel to the UI.
+*   **Real-time Simulation**: Uses Coroutines with `delay` to simulate a constant speed of 4 tiles/second. This decoupled "heartbeat" ensures telemetry is accurate even if the UI frame rate fluctuates.
 
-### UI Layer (Jetpack Compose)
-- **Declarative Canvas**: Efficiently renders the 10,000-tile grid and movement paths without the overhead of the standard View system.
-- **Unidirectional Data Flow**: UI state is strictly driven by StateFlows from the ViewModel, ensuring the simulation and labels are always synchronized.
+## 3. Design & Algos
 
-### Domain Layer
-- **Core Pathfinding**: Algorithmic logic is decoupled from Android dependencies in `core/pathfinding`, allowing for pure JUnit testing.
-- **Task Lifecycle**: Robust management of `QUEUED` -> `DISPATCHED` -> `IN_TRANSIT` -> `DELIVERED` states.
+### A* Pathfinding
+The robot uses the **A* Search Algorithm** with a Manhattan distance heuristic to find the absolute shortest path around structural walls.
+*   **Proximity Dispatching**: When selecting the next `A* optimized` task, the dispatcher runs A* calculations against all queued jobs to find the one with the fewest walking steps from the robot's current position.
 
-### Data Layer
-- **Physics-Based Simulation**: Uses coroutines and `delay` to simulate a constant movement speed of 4 tiles per second, updating both the robot's physical location and the task's progress telemetry.
+### High-Performance Rendering
+*   **Compose Canvas**: Instead of standard Views, the 100x100 grid (10,000 potential nodes) is rendered via the Canvas API. This allows for fluid, 60fps animations of the robot square and paths with negligible CPU overhead.
+*   **Coordinate Interpolation**: Uses `animateOffsetAsState` to provide smooth visual transitions between discrete integer grid coordinates.
+
+## 4. Operational Handling
+
+### Async & Real-time Handling
+*   **Concurrency**: The repository uses a dedicated `applicationScope` to ensure the robot continues moving even if the user navigates away or rotates the screen.
+*   **Event Bus**: A `Channel` is used for one-time UI events like "Task Created" or "Cargo Full" alerts, preventing event loss during configuration changes.
+
+### Error Handling
+*   **Validation**: Tasks are validated at the Domain layer (e.g., preventing multi-stop deliveries to the same spot).
+*   **Physical Feedback**: Standard Android Toasts are used for system alerts to ensure they remain visible over the top of the creation sheet.
+
+---
+
+## 5. Implementation Assumptions & Simplifications
+*   **Deterministic Simulation**: The robot always follows the pre-calculated shortest path; it does not encounter dynamic obstacles (people) in this version.
+*   **Instant Pickup/Drop-off**: While travel is simulated over time, the actual loading/unloading of cargo happens instantly upon reaching the destination.
+*   **Single Robot**: The dispatcher currently manages a single autonomous agent.
+
+## 6. Future Production Improvements
+*   **Multi-Agent Coordination**: Support for multiple robots with collision avoidance logic.
+*   **Dynamic Obstacles**: Real-time path recalculation if a corridor becomes blocked by a mobile cart.
+*   **Battery Management**: Integrating "Return to Dock" logic when battery levels are low.
+*   **Persistent Storage**: Migrating from in-memory flows to a persistent Room database for long-term task history.
+
+---
 
 ## Setup & Testing
-- **Minimum SDK**: 26
-- **Target SDK**: 35
-- **Dependency Injection**: Hilt
-- **Testing**: Includes A* pathfinding validation, proximity-based selection tests, and ViewModel event handling.
+*   **Unit Tests**: Located in `app/src/test`. Focuses on A* logic, mission selection, and repository state transitions.
+*   **Mock Repositories**: The project uses `SimulatedDeliveryRepository` for the app and a lightweight `TestDeliveryRepository` for unit tests to ensure fast, deterministic execution.

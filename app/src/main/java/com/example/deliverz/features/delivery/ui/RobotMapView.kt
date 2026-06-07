@@ -44,7 +44,7 @@ fun RobotMapView(
   val wallColor = MaterialTheme.colorScheme.outline
   val robotColor = Color.Red
   val locationPointColor = Color.Black
-  val servicePathColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+  val servicePathColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) // Darker
   val purpleColor = Color(0xFF7E57C2)
   val labelColor = purpleColor.toArgb()
 
@@ -93,7 +93,7 @@ fun RobotMapView(
                         points.drop(1).forEach { lineTo(it.x, it.y) }
                     },
                     color = servicePathColor,
-                    style = Stroke(width = cellSize * 0.4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f))
+                    style = Stroke(width = cellSize * 0.8f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f))
                 )
             }
             if (task.path.size > 1) {

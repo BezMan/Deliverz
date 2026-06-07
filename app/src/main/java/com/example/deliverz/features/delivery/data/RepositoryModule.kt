@@ -12,6 +12,6 @@ import javax.inject.Singleton
 interface RepositoryModule {
   @Binds
   @Singleton
-  fun bindDeliveryRepository(repository: FakeDeliveryRepository): DeliveryRepository
+  fun bindDeliveryRepository(repository: SimulatedDeliveryRepository): DeliveryRepository
 }
 

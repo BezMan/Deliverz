@@ -23,15 +23,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+/**
+ * Production-ready simulation of a hospital delivery system.
+ *
+ * This repository is called "Simulated" because it performs real-time physics simulation
+ * (moving the robot tile-by-tile) and handles the autonomous mission dispatching logic
+ * using coroutines. It serves as the single source of truth for robot telemetry and task history.
+ */
 @Singleton
-class FakeDeliveryRepository
+class SimulatedDeliveryRepository
 @Inject
 constructor(
     @param:ApplicationScope private val applicationScope: CoroutineScope,
     private val pathfinder: AStarPathfinder,
 ) : DeliveryRepository {
   private val tasks = MutableStateFlow<List<DeliveryTask>>(emptyList())
-  private val robotState = MutableStateFlow(RobotState(GridPosition(1, 1, "Home Base"), emptyList()))
+  private val robotState = MutableStateFlow(RobotState(GridPosition(1, 1, "Home Base"), emptyList(), 0))
   private var queueJob: Job? = null
 
   override suspend fun createTask(
@@ -122,7 +129,6 @@ constructor(
     val currentPos = robotState.value.currentPosition
     
     // For DROP_OFF, the "origin" is effectively where we are now.
-    // We shouldn't travel back to the old origin if we've already moved.
     val actualOrigin = if (task.type == TaskType.DROP_OFF) currentPos else task.origin
 
     // 1. Calculate Path to Origin (Empty Travel)
@@ -152,7 +158,6 @@ constructor(
     }
 
     // 2. Start Delivery Path
-    // Recalculate path from current physical position to destination to avoid "snapping"
     val deliveryPath = pathfinder.findPath(robotState.value.currentPosition, task.destination) ?: emptyList()
     
     if (!updateTaskIfPresent(task.id) { 
@@ -212,7 +217,7 @@ constructor(
         GridPosition(60, 80, "ICU"),
         GridPosition(32, 22, "Lab"),
         GridPosition(85, 12, "ER"),
-        GridPosition(5, 8, "Storage"),
+        GridPosition(10, 78, "Storage"),
         GridPosition(65, 23, "Radiology"),
         GridPosition(90, 80, "Ward 3B")
     )

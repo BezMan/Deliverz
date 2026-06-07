@@ -1,6 +1,6 @@
 package com.example.deliverz.features.delivery.ui
 
-import com.example.deliverz.features.delivery.domain.FakeDeliveryRepository
+import com.example.deliverz.features.delivery.domain.TestDeliveryRepository
 import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskType
@@ -71,7 +71,7 @@ class DeliveryViewModelTest {
   }
 
   private fun viewModel(
-    repository: FakeDeliveryRepository = FakeDeliveryRepository(),
+    repository: TestDeliveryRepository = TestDeliveryRepository(),
     scope: kotlinx.coroutines.CoroutineScope? = null,
   ): DeliveryViewModel {
     val pathfinder = AStarPathfinder()

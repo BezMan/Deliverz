@@ -12,7 +12,15 @@ import com.example.deliverz.core.pathfinding.AStarPathfinder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
-class FakeDeliveryRepository(
+/**
+ * Lightweight repository for Unit Testing.
+ *
+ * This version is called "Test" because it omits the complex real-time simulation loops
+ * found in the production repository. It provides extra "hooks" like [addTask] to
+ * allow tests to instantly put the app into a specific state (e.g., testing list sorting
+ * or priority logic) without waiting for robot travel.
+ */
+class TestDeliveryRepository(
     private val pathfinder: AStarPathfinder = AStarPathfinder()
 ) : DeliveryRepository {
   private val tasks = MutableStateFlow<List<DeliveryTask>>(emptyList())
@@ -72,6 +80,9 @@ class FakeDeliveryRepository(
 
   override fun getMockLocations(): List<GridPosition> = listOf(pharmacy, icu)
 
+  /**
+   * Helper for tests to inject a task in a specific state.
+   */
   fun addTask(
     status: TaskStatus,
     priority: Priority = Priority.NORMAL,
@@ -107,6 +118,6 @@ class FakeDeliveryRepository(
 
   private companion object {
     val pharmacy = GridPosition(10, 15, "Pharmacy")
-    val icu = GridPosition(60, 70, "ICU")
+    val icu = GridPosition(45, 50, "ICU")
   }
 }

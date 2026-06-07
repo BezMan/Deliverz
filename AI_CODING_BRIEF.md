@@ -39,7 +39,7 @@ data class DeliveryTask(
 
 enum class TaskType { DELIVERY, PICKUP, DROP_OFF }
 enum class TaskStatus { QUEUED, DISPATCHED, IN_TRANSIT, DELIVERED, FAILED }
-enum class Priority { HIGH, NORMAL }
+enum class Priority { HIGH, NORMAL } // NORMAL is displayed as "A* optimized"
 
 data class RobotState(
     val currentPosition: GridPosition,
@@ -50,15 +50,14 @@ data class RobotState(
 ```
 
 ## Business Rules & Dispatching
-- **Robot Singleton**: Persistent state that remembers position and total distance across the session.
+- **Simulated Repository**: `SimulatedDeliveryRepository` acts as the production engine, managing real-time physics and the mission queue.
 - **Task Selection**:
     - `HIGH` priority tasks are always processed first in FIFO order.
-    - `NORMAL` priority tasks are selected based on **shortest A* path** from the robot's current position to minimize dead travel.
-- **Inventory Rules**:
-    - `DELIVERY`: Pickup at origin, drop at destination.
-    - `PICKUP`: Travel to origin, stay there awaiting tasks.
-    - `DROP_OFF`: Start from current position, deliver to destination.
-- **Batching**: If multiple `DROP_OFF` tasks target the same destination, the robot completes them sequentially without moving away.
+    - `NORMAL` (`A* optimized`) priority tasks are selected based on the **actual walking distance** (via A*) from the robot's current finishing position.
+- **Operational Flow**:
+    - `PICKUP`: Robot travels to origin and stays there to await tasks.
+    - `DROP_OFF`: Robot delivers cargo from its current position to the destination.
+    - `BATCHING`: If multiple Drop-offs target the same destination, the robot completes them sequentially without moving away.
 
 ## Repository Contract
 
@@ -81,8 +80,7 @@ interface DeliveryRepository {
 ```
 
 ## UI Requirements
-- **Dashboard Map**: Persistent `Canvas` header showing the grid, walls, labeled locations, and the robot (Red Square).
-- **Path Styles**: Dashed lines for service travel (empty); Solid Purple lines for cargo travel.
-- **Form UI**: Bottom sheet that reacts to `TaskType`, pre-filling or locking fields (e.g. locking Origin for Drop-offs).
-- **History Cards**: Condensed layout with `HH:mm:ss - HH:mm:ss` timestamps and no priority metadata.
-- **Previews**: All UI components must include Jetpack Compose Previews with sample data.
+- **Dashboard Map**: Persistent `Canvas` header with a **thin purple border** showing the grid, walls, and robot (Red Square).
+- **Path Styles**: Thick Dashed lines for service travel; Solid Purple lines for cargo travel.
+- **Form UI**: Bottom sheet that reacts to `TaskType`, filtering the Package Category dropdown (e.g., showing only current cargo for Drop-offs).
+- **History Cards**: Compact layout with `HH:mm:ss - HH:mm:ss` timestamps, labeled as "Completed", and no priority metadata.

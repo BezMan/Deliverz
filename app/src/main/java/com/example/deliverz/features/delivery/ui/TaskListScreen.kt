@@ -489,7 +489,7 @@ private fun TaskStatus.label(): String =
     TaskStatus.QUEUED -> stringResource(R.string.status_queued)
     TaskStatus.DISPATCHED -> stringResource(R.string.status_dispatched)
     TaskStatus.IN_TRANSIT -> stringResource(R.string.status_in_transit)
-    TaskStatus.DELIVERED -> stringResource(R.string.status_delivered)
+    TaskStatus.DELIVERED -> "Completed"
     TaskStatus.FAILED -> stringResource(R.string.status_failed)
   }
 
@@ -497,7 +497,7 @@ private fun TaskStatus.label(): String =
 private fun Priority.label(): String =
   when (this) {
     Priority.HIGH -> stringResource(R.string.priority_high)
-    Priority.NORMAL -> stringResource(R.string.priority_normal)
+    Priority.NORMAL -> "A* optimized"
   }
 
 @Preview(showBackground = true)
