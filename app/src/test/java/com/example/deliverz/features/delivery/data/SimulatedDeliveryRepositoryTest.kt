@@ -2,14 +2,12 @@ package com.example.deliverz.features.delivery.data
 
 import com.example.deliverz.core.pathfinding.AStarPathfinder
 import com.example.deliverz.core.pathfinding.GridPosition
-import com.example.deliverz.features.delivery.domain.TestDeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -17,7 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @ExperimentalCoroutinesApi
-class TestDeliveryRepositoryTest {
+class SimulatedDeliveryRepositoryTest {
   @Test
   fun createTask_addsQueuedTask() = runTest {
     val repository = repository(backgroundScope)
@@ -34,7 +32,7 @@ class TestDeliveryRepositoryTest {
   fun cancelTask_removesTaskFromList() = runTest {
       val repository = repository(backgroundScope)
       val taskResult = repository.createTask(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu, 1)
-      assertTrue("Setup: Task creation should succeed", taskResult is DeliveryResult.Success)
+      assertTrue("Setup: Task creation should succeed but was $taskResult", taskResult is DeliveryResult.Success)
       val task = (taskResult as DeliveryResult.Success).data
       
       repository.cancelTask(task.id)
@@ -43,18 +41,10 @@ class TestDeliveryRepositoryTest {
       assertEquals(0, tasks.size)
   }
 
-  @Test
-  fun missionBatching_multipleDropOffs_completeSequentially() = runTest {
-      val repository = repository(backgroundScope)
-      
-      // 1. Manually add items to inventory
-      // (Testing batching logic requires items in cargo)
-  }
-
   private fun repository(
     scope: CoroutineScope,
-  ): TestDeliveryRepository =
-      TestDeliveryRepository(scope, AStarPathfinder())
+  ): SimulatedDeliveryRepository =
+      SimulatedDeliveryRepository(scope, AStarPathfinder())
 
   private companion object {
     val pharmacy = GridPosition(10, 15, "Pharmacy")
