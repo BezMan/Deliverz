@@ -1,6 +1,8 @@
 package com.example.deliverz.features.delivery.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -128,16 +130,22 @@ fun TaskListScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // 2. Map View - Force Square and ensure it fits
+                // 2. Map View - Square with Purple Border
                 val activeTask = (uiState as? DeliveryUiState.Success)?.tasks?.firstOrNull { it.status == TaskStatus.IN_TRANSIT || it.status == TaskStatus.DISPATCHED }
-                RobotMapView(
-                    robotPosition = robotState.currentPosition,
-                    activeTask = activeTask,
-                    locations = viewModel.mockLocations,
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                )
+                        .border(1.dp, Purple, MaterialTheme.shapes.small)
+                        .padding(1.dp) // So border is not covered
+                ) {
+                    RobotMapView(
+                        robotPosition = robotState.currentPosition,
+                        activeTask = activeTask,
+                        locations = viewModel.mockLocations,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
 
@@ -470,16 +478,17 @@ private fun StatusBadge(status: TaskStatus) {
 }
 
 @Composable
-private fun etaText(task: DeliveryTask, etaSeconds: Long?): String =
-  when (task.status) {
-    TaskStatus.IN_TRANSIT -> {
-        if (etaSeconds != null && etaSeconds > 0) {
-            stringResource(R.string.eta_value, etaSeconds.formatEta())
-        } else ""
+private fun etaText(task: DeliveryTask, etaSeconds: Long?): String {
+    val displaySeconds = if (task.status == TaskStatus.DISPATCHED) {
+        task.estimatedArrivalSeconds ?: 0L
+    } else {
+        etaSeconds ?: 0L
     }
-    TaskStatus.DISPATCHED -> stringResource(R.string.eta_value, (task.estimatedArrivalSeconds ?: 0).formatEta())
-    else -> ""
-  }
+    
+    return if (displaySeconds > 0 && (task.status == TaskStatus.DISPATCHED || task.status == TaskStatus.IN_TRANSIT)) {
+        stringResource(R.string.eta_value, displaySeconds.formatEta())
+    } else ""
+}
 
 private fun Long.formatEta(): String {
   val minutes = this / 60

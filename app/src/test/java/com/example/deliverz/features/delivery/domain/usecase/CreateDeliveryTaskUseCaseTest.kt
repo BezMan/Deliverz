@@ -1,6 +1,5 @@
 package com.example.deliverz.features.delivery.domain.usecase
 
-import com.example.deliverz.core.domain.EstimateArrivalUseCase
 import com.example.deliverz.features.delivery.domain.FakeDeliveryRepository
 import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
@@ -18,7 +17,7 @@ import org.junit.Test
 class CreateDeliveryTaskUseCaseTest {
   private val pathfinder = AStarPathfinder()
   private val repository = FakeDeliveryRepository(pathfinder)
-  private val useCase = CreateDeliveryTaskUseCase(repository, EstimateArrivalUseCase(pathfinder))
+  private val useCase = CreateDeliveryTaskUseCase(repository, pathfinder)
 
   @Test
   fun validInput_createsTaskWithQueuedStatus() = runTest {

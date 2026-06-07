@@ -120,13 +120,13 @@ constructor(
         if (currentTasks.any { it.status.isActive() }) {
           val activeTask = currentTasks.first { it.status.isActive() }
           if (tasks.value.none { it.id == activeTask.id }) {
-              // Task cancelled
+              // Task might have been cancelled
           } else {
               delay(IDLE_DELAY_MS)
               continue
           }
         }
-        val nextTask = tasks.value.nextQueuedTask() ?: run { delay(IDLE_DELAY_MS); continue }
+        val nextTask = tasks.value.nextQueuedTask(robotState.value.currentPosition) ?: run { delay(IDLE_DELAY_MS); continue }
         runTask(nextTask)
       }
     }.also { queueJob = it }
@@ -138,15 +138,44 @@ constructor(
         pathfinder.findPath(currentPos, task.origin) ?: emptyList()
     } else emptyList<GridPosition>()
 
-    if (!updateTaskIfPresent(task.id) { it.copy(status = TaskStatus.DISPATCHED, servicePath = servicePath) }) return
+    // ETA is the "dead time" (time to reach origin)
+    val deadTimeSeconds = ((servicePath.size - 1).coerceAtLeast(0) * RobotConstants.STEP_DELAY_MS) / 1000
     
-    val totalPath = servicePath + task.path
+    if (!updateTaskIfPresent(task.id) { 
+        it.copy(
+            status = TaskStatus.DISPATCHED, 
+            servicePath = servicePath, 
+            estimatedArrivalSeconds = deadTimeSeconds
+        ) 
+    }) return
     
-    for (index in 0 until totalPath.size) {
-        if (!updateTaskIfPresent(task.id) { it.copy(currentPathIndex = index, status = TaskStatus.IN_TRANSIT) }) return
-        val pos = totalPath[index]
+    // Simulate dead time travel (if any)
+    for (index in 0 until servicePath.size) {
+        val remainingDeadTime = ((servicePath.size - 1 - index).coerceAtLeast(0) * RobotConstants.STEP_DELAY_MS) / 1000
+        if (!updateTaskIfPresent(task.id) { it.copy(currentPathIndex = index, estimatedArrivalSeconds = remainingDeadTime) }) return
+        
         robotState.value = robotState.value.copy(
-            currentPosition = pos,
+            currentPosition = servicePath[index],
+            totalStepsTaken = robotState.value.totalStepsTaken + 1
+        )
+        delay(RobotConstants.STEP_DELAY_MS)
+    }
+
+    // Now start the actual delivery
+    if (!updateTaskIfPresent(task.id) { 
+        it.copy(
+            status = TaskStatus.IN_TRANSIT, 
+            currentPathIndex = servicePath.size, 
+            estimatedArrivalSeconds = 0 // Hide ETA during delivery
+        ) 
+    }) return
+
+    for (index in 0 until task.path.size) {
+        val totalIndex = servicePath.size + index
+        if (!updateTaskIfPresent(task.id) { it.copy(currentPathIndex = totalIndex) }) return
+        
+        robotState.value = robotState.value.copy(
+            currentPosition = task.path[index],
             totalStepsTaken = robotState.value.totalStepsTaken + 1
         )
         delay(RobotConstants.STEP_DELAY_MS)
@@ -181,17 +210,32 @@ constructor(
     val mockLocations = listOf(
         GridPosition(10, 15, "Pharmacy"),
         GridPosition(60, 80, "ICU"),
-        GridPosition(40, 40, "Lab"),
+        GridPosition(32, 22, "Lab"),
         GridPosition(85, 12, "ER"),
         GridPosition(5, 8, "Storage"),
-        GridPosition(73, 15, "Radiology"),
+        GridPosition(65, 23, "Radiology"),
         GridPosition(90, 80, "Ward 3B")
     )
   }
 }
 
 private fun List<DeliveryTask>.replace(task: DeliveryTask): List<DeliveryTask> = map { if (it.id == task.id) task else it }
-private fun List<DeliveryTask>.nextQueuedTask(): DeliveryTask? = filter { it.status == TaskStatus.QUEUED }.minWithOrNull(compareBy<DeliveryTask> { it.priority.queueOrder() }.thenBy { it.createdAt })
+
+private fun List<DeliveryTask>.nextQueuedTask(robotPos: GridPosition): DeliveryTask? {
+    val queued = filter { it.status == TaskStatus.QUEUED }
+    if (queued.isEmpty()) return null
+    
+    val highPriority = queued.filter { it.priority == Priority.HIGH }
+    if (highPriority.isNotEmpty()) {
+        return highPriority.minByOrNull { it.createdAt }
+    }
+    
+    // NORMAL priority: closest start point
+    return queued.minByOrNull { task ->
+        kotlin.math.abs(task.origin.x - robotPos.x) + kotlin.math.abs(task.origin.y - robotPos.y)
+    }
+}
+
 private fun List<DeliveryTask>.sortedForDisplay(): List<DeliveryTask> = sortedWith(compareBy<DeliveryTask> { it.status.displayOrder() }.thenByDescending { it.completedAt ?: 0L }.thenBy { it.priority.queueOrder() }.thenBy { it.createdAt })
 private fun TaskStatus.isActive(): Boolean = this == TaskStatus.DISPATCHED || this == TaskStatus.IN_TRANSIT
 private fun TaskStatus.displayOrder(): Int = when (this) { TaskStatus.IN_TRANSIT -> 0; TaskStatus.DISPATCHED -> 1; TaskStatus.QUEUED -> 2; TaskStatus.FAILED -> 3; TaskStatus.DELIVERED -> 4 }

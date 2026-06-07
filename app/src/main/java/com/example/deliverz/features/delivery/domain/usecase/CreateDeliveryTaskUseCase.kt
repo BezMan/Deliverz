@@ -1,6 +1,7 @@
 package com.example.deliverz.features.delivery.domain.usecase
 
-import com.example.deliverz.core.domain.EstimateArrivalUseCase
+import com.example.deliverz.core.pathfinding.AStarPathfinder
+import com.example.deliverz.core.util.RobotConstants
 import com.example.deliverz.features.delivery.domain.DeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
 import com.example.deliverz.core.pathfinding.GridPosition
@@ -15,7 +16,7 @@ class CreateDeliveryTaskUseCase
 @Inject
 constructor(
   private val repository: DeliveryRepository,
-  private val estimateArrival: EstimateArrivalUseCase,
+  private val pathfinder: AStarPathfinder,
 ) {
   suspend fun execute(
     priority: Priority,
@@ -32,7 +33,11 @@ constructor(
         return DeliveryResult.Error(DomainError.InvalidTask("Package name cannot be empty"))
     }
 
-    val etaSeconds = estimateArrival.execute(origin, destination).inWholeSeconds
+    val path = pathfinder.findPath(origin, destination)
+    val etaSeconds = if (path != null) {
+        ((path.size - 1).coerceAtLeast(0) * RobotConstants.STEP_DELAY_MS) / 1000
+    } else 0L
+
     return repository.createTask(priority, type, packageName, origin, destination, etaSeconds)
   }
 }

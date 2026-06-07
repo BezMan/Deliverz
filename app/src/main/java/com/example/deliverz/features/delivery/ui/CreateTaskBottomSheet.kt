@@ -29,9 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.deliverz.R
-import com.example.deliverz.core.domain.EstimateArrivalUseCase
 import com.example.deliverz.core.pathfinding.AStarPathfinder
 import com.example.deliverz.core.pathfinding.GridPosition
+import com.example.deliverz.core.util.RobotConstants
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.core.pathfinding.hasSameCoordinatesAs
@@ -45,7 +45,7 @@ fun CreateTaskBottomSheet(
   availableInventory: List<String>,
   sheetState: SheetState,
   modifier: Modifier = Modifier,
-  estimateArrival: EstimateArrivalUseCase = EstimateArrivalUseCase(AStarPathfinder()),
+  pathfinder: AStarPathfinder = AStarPathfinder(),
 ) {
   var selectedPriority by remember { mutableStateOf(Priority.NORMAL) }
   var selectedType by remember { mutableStateOf(TaskType.PICKUP) }
@@ -63,7 +63,10 @@ fun CreateTaskBottomSheet(
     val origin = selectedOrigin
     val destination = selectedDestination
     if (origin != null && destination != null && !origin.hasSameCoordinatesAs(destination)) {
-      estimateArrival.execute(origin, destination).inWholeMilliseconds.formatEtaMillis()
+      val path = pathfinder.findPath(origin, destination)
+      if (path != null) {
+          ((path.size - 1).coerceAtLeast(0) * RobotConstants.STEP_DELAY_MS).formatEtaMillis()
+      } else null
     } else {
       null
     }
