@@ -30,19 +30,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.deliverz.R
 import com.example.deliverz.core.domain.EstimateArrivalUseCase
-import com.example.deliverz.features.delivery.domain.model.Location
+import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.hasSameCoordinatesAs
+import com.example.deliverz.features.delivery.domain.usecase.FindShortestPathUseCase
+import kotlin.collections.firstOrNull
+import kotlin.collections.getOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateTaskBottomSheet(
   onDismiss: () -> Unit,
-  onSubmit: (Priority, Location, Location) -> Unit,
-  locations: List<Location>,
+  onSubmit: (Priority, GridPosition, GridPosition) -> Unit,
+  locations: List<GridPosition>,
   sheetState: SheetState,
   modifier: Modifier = Modifier,
-  estimateArrival: EstimateArrivalUseCase = EstimateArrivalUseCase(),
+  estimateArrival: EstimateArrivalUseCase = EstimateArrivalUseCase(FindShortestPathUseCase()),
 ) {
   var selectedPriority by remember { mutableStateOf(Priority.NORMAL) }
   var selectedOrigin by remember { mutableStateOf(locations.firstOrNull()) }
@@ -58,7 +61,7 @@ fun CreateTaskBottomSheet(
     val origin = selectedOrigin
     val destination = selectedDestination
     if (origin != null && destination != null && !origin.hasSameCoordinatesAs(destination)) {
-      estimateArrival.execute(origin, destination).inWholeSeconds.formatEta()
+      estimateArrival.execute(origin, destination).inWholeMilliseconds.formatEtaMillis()
     } else {
       null
     }
@@ -153,9 +156,9 @@ fun CreateTaskBottomSheet(
 @Composable
 private fun LocationDropdown(
   label: String,
-  selected: Location?,
-  onSelected: (Location) -> Unit,
-  locations: List<Location>,
+  selected: GridPosition?,
+  onSelected: (GridPosition) -> Unit,
+  locations: List<GridPosition>,
 ) {
   var expanded by remember { mutableStateOf(false) }
 
@@ -165,7 +168,7 @@ private fun LocationDropdown(
     modifier = Modifier.fillMaxWidth()
   ) {
     OutlinedTextField(
-      value = selected?.let { "${it.label} (F${it.floor ?: 0})" } ?: "",
+      value = selected?.let { it.label ?: "(${it.x}, ${it.y})" } ?: "",
       onValueChange = {},
       readOnly = true,
       label = { Text(label) },
@@ -182,7 +185,7 @@ private fun LocationDropdown(
     ) {
       locations.forEach { location ->
         DropdownMenuItem(
-          text = { Text("${location.label} (Floor ${location.floor ?: 0})") },
+          text = { Text(location.label ?: "(${location.x}, ${location.y})") },
           onClick = {
             onSelected(location)
             expanded = false
@@ -214,8 +217,9 @@ private fun PrioritySelector(
   }
 }
 
-private fun Long.formatEta(): String {
-  val minutes = this / 60
-  val seconds = this % 60
+private fun Long.formatEtaMillis(): String {
+  val totalSeconds = this / 1000
+  val minutes = totalSeconds / 60
+  val seconds = totalSeconds % 60
   return "%02d:%02d".format(minutes, seconds)
 }

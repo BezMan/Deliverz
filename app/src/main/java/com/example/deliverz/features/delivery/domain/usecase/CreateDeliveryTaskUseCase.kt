@@ -3,7 +3,7 @@ package com.example.deliverz.features.delivery.domain.usecase
 import com.example.deliverz.core.domain.EstimateArrivalUseCase
 import com.example.deliverz.features.delivery.domain.DeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
-import com.example.deliverz.features.delivery.domain.model.Location
+import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.hasSameCoordinatesAs
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
@@ -18,8 +18,8 @@ constructor(
 ) {
   suspend fun execute(
     priority: Priority,
-    origin: Location,
-    destination: Location,
+    origin: GridPosition,
+    destination: GridPosition,
   ): DeliveryResult<DeliveryTask> {
     if (origin.hasSameCoordinatesAs(destination)) {
       return DeliveryResult.Error(DomainError.InvalidTask("Origin and destination must differ"))
@@ -29,4 +29,3 @@ constructor(
     return repository.createTask(priority, origin, destination, etaSeconds)
   }
 }
-

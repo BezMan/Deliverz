@@ -1,7 +1,7 @@
 package com.example.deliverz.features.delivery.domain
 
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
-import com.example.deliverz.features.delivery.domain.model.Location
+import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import kotlinx.coroutines.flow.Flow
@@ -9,8 +9,8 @@ import kotlinx.coroutines.flow.Flow
 interface DeliveryRepository {
   suspend fun createTask(
     priority: Priority,
-    origin: Location,
-    destination: Location,
+    origin: GridPosition,
+    destination: GridPosition,
     estimatedArrivalSeconds: Long,
   ): DeliveryResult<DeliveryTask>
 
@@ -25,6 +25,5 @@ interface DeliveryRepository {
 
   suspend fun cancelTask(taskId: String): DeliveryResult<Unit>
 
-  fun getMockLocations(): List<Location>
+  fun getMockLocations(): List<GridPosition>
 }
-

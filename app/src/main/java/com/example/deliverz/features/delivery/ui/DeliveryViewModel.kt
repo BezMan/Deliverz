@@ -6,7 +6,7 @@ import com.example.deliverz.core.di.IoDispatcher
 import com.example.deliverz.core.di.TestScope
 import com.example.deliverz.features.delivery.domain.DeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
-import com.example.deliverz.features.delivery.domain.model.Location
+import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
@@ -51,7 +51,7 @@ constructor(
   private val mutableEtaCountdowns = MutableStateFlow<Map<String, Long>>(emptyMap())
   val etaCountdowns: StateFlow<Map<String, Long>> = mutableEtaCountdowns
 
-  val mockLocations: List<Location> = repository.getMockLocations()
+  val mockLocations: List<GridPosition> = repository.getMockLocations()
 
   private val eventsChannel = Channel<UiEvent>(Channel.BUFFERED)
   val events = eventsChannel.receiveAsFlow()
@@ -74,7 +74,7 @@ constructor(
     }
   }
 
-  fun createTask(priority: Priority, origin: Location, destination: Location) {
+  fun createTask(priority: Priority, origin: GridPosition, destination: GridPosition) {
     scope.launch {
       when (val result = withContext(ioDispatcher) { createTaskUseCase.execute(priority, origin, destination) }) {
         is DeliveryResult.Success -> eventsChannel.send(UiEvent.TaskCreated(result.data.id))
@@ -119,7 +119,6 @@ constructor(
             kotlinx.coroutines.delay(1000)
             val task = latestTasks.firstOrNull { it.id == taskId } ?: return@launch
             when (task.status) {
-              TaskStatus.STUCK -> Unit
               TaskStatus.IN_TRANSIT -> decrementCountdown(taskId)
               TaskStatus.DELIVERED, TaskStatus.FAILED -> return@launch
               else -> Unit

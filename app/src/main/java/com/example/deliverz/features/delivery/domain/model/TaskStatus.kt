@@ -4,7 +4,6 @@ enum class TaskStatus {
   QUEUED,
   DISPATCHED,
   IN_TRANSIT,
-  STUCK,
   DELIVERED,
   FAILED,
 }

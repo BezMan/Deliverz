@@ -1,13 +1,15 @@
 package com.example.deliverz.features.delivery.data
 
 import com.example.deliverz.core.di.ApplicationScope
+import com.example.deliverz.core.util.RobotConstants
 import com.example.deliverz.features.delivery.domain.DeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
-import com.example.deliverz.features.delivery.domain.model.Location
+import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import com.example.deliverz.features.delivery.domain.result.DomainError
+import com.example.deliverz.features.delivery.domain.usecase.FindShortestPathUseCase
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,17 +26,20 @@ class FakeDeliveryRepository
 @Inject
 constructor(
   @ApplicationScope private val applicationScope: CoroutineScope,
-  private val scenarioProvider: DeliveryScenarioProvider,
+  private val findShortestPathUseCase: FindShortestPathUseCase,
 ) : DeliveryRepository {
   private val tasks = MutableStateFlow<List<DeliveryTask>>(emptyList())
   private var queueJob: Job? = null
 
   override suspend fun createTask(
     priority: Priority,
-    origin: Location,
-    destination: Location,
+    origin: GridPosition,
+    destination: GridPosition,
     estimatedArrivalSeconds: Long,
   ): DeliveryResult<DeliveryTask> {
+    val path = findShortestPathUseCase.execute(origin, destination)
+      ?: return DeliveryResult.Error(DomainError.InvalidTask("No path found between locations"))
+
     val task =
       DeliveryTask(
         id = UUID.randomUUID().toString(),
@@ -46,6 +51,7 @@ constructor(
         assignedRobotId = null,
         estimatedArrivalSeconds = estimatedArrivalSeconds,
         errorMessage = null,
+        path = path,
       )
     tasks.value = tasks.value + task
     ensureQueueProcessor()
@@ -67,12 +73,19 @@ constructor(
   override suspend fun retryTask(taskId: String): DeliveryResult<DeliveryTask> {
     val existing = tasks.value.firstOrNull { it.id == taskId }
       ?: return DeliveryResult.Error(DomainError.TaskNotFound)
+    
+    val path = findShortestPathUseCase.execute(existing.origin, existing.destination)
+      ?: return DeliveryResult.Error(DomainError.InvalidTask("No path found for retry"))
+
     val retried =
       existing.copy(
         status = TaskStatus.QUEUED,
         assignedRobotId = null,
         retryCount = existing.retryCount + 1,
         errorMessage = null,
+        path = path,
+        currentPathIndex = 0,
+        completedAt = null
       )
     tasks.value = tasks.value.replace(retried)
     ensureQueueProcessor()
@@ -80,16 +93,11 @@ constructor(
   }
 
   override suspend fun cancelTask(taskId: String): DeliveryResult<Unit> {
-    val existing = tasks.value.firstOrNull { it.id == taskId }
-      ?: return DeliveryResult.Error(DomainError.TaskNotFound)
-    
     tasks.value = tasks.value.filter { it.id != taskId }
-    // If we cancelled the active task, the queue processor will see no active tasks
-    // in the next loop iteration (IDLE_DELAY_MS) and start the next one.
     return DeliveryResult.Success(Unit)
   }
 
-  override fun getMockLocations(): List<Location> = mockLocations
+  override fun getMockLocations(): List<GridPosition> = mockLocations
 
   private fun ensureQueueProcessor() {
     if (queueJob?.isActive == true) return
@@ -121,39 +129,20 @@ constructor(
   private suspend fun runTask(task: DeliveryTask) {
     if (!updateTaskIfPresent(task.id) { it.copy(status = TaskStatus.DISPATCHED, assignedRobotId = ROBOT_ID) }) return
     delay(DISPATCH_DELAY_MS)
-    if (!updateTaskIfPresent(task.id) { it.copy(status = TaskStatus.IN_TRANSIT) }) return
-    delay(IN_TRANSIT_START_DELAY_MS)
+    
+    simulateMovement(task.id)
+  }
 
-    when (scenarioProvider.nextScenario()) {
-      DeliveryScenario.NORMAL -> finishDelivery(task.id, task.estimatedArrivalSeconds)
-      DeliveryScenario.STUCK_RECOVERED -> runRecoveredStuckDelivery(task.id, task.estimatedArrivalSeconds)
-      DeliveryScenario.STUCK_FAILED -> runFailedStuckDelivery(task.id, task.estimatedArrivalSeconds)
+  private suspend fun simulateMovement(taskId: String) {
+    val taskReference = tasks.value.firstOrNull { it.id == taskId } ?: return
+    val path = taskReference.path
+    
+    for (index in taskReference.currentPathIndex until path.size) {
+        if (!updateTaskIfPresent(taskId) { it.copy(currentPathIndex = index, status = TaskStatus.IN_TRANSIT) }) return
+        delay(RobotConstants.STEP_DELAY_MS)
     }
-  }
-
-  private suspend fun finishDelivery(taskId: String, etaSeconds: Long?) {
-    val delayTime = (etaSeconds ?: DEFAULT_ETA_SECONDS) * DELIVERY_DELAY_SCALE_MS
-    delay(delayTime)
+    
     updateTaskIfPresent(taskId) { it.copy(status = TaskStatus.DELIVERED, errorMessage = null, completedAt = System.currentTimeMillis()) }
-  }
-
-  private suspend fun runRecoveredStuckDelivery(taskId: String, etaSeconds: Long?) {
-    delay(((etaSeconds ?: DEFAULT_ETA_SECONDS) * DELIVERY_DELAY_SCALE_MS) / 2)
-    if (!updateTaskIfPresent(taskId) {
-      it.copy(status = TaskStatus.STUCK, errorMessage = "Obstacle detected - re-routing")
-    }) return
-    delay(STUCK_DELAY_MS)
-    if (!updateTaskIfPresent(taskId) { it.copy(status = TaskStatus.IN_TRANSIT, errorMessage = null) }) return
-    finishDelivery(taskId, etaSeconds)
-  }
-
-  private suspend fun runFailedStuckDelivery(taskId: String, etaSeconds: Long?) {
-    delay(((etaSeconds ?: DEFAULT_ETA_SECONDS) * DELIVERY_DELAY_SCALE_MS) / 2)
-    if (!updateTaskIfPresent(taskId) {
-      it.copy(status = TaskStatus.STUCK, errorMessage = "Obstacle detected - re-routing")
-    }) return
-    delay(STUCK_DELAY_MS)
-    updateTaskIfPresent(taskId) { it.copy(status = TaskStatus.FAILED, errorMessage = "Could not re-route", completedAt = System.currentTimeMillis()) }
   }
 
   private fun updateTaskIfPresent(taskId: String, update: (DeliveryTask) -> DeliveryTask): Boolean {
@@ -165,21 +154,18 @@ constructor(
 
   private companion object {
     const val ROBOT_ID = "robot-1"
-    const val DEFAULT_ETA_SECONDS = 30L
     const val DISPATCH_DELAY_MS = 1_500L
-    const val IN_TRANSIT_START_DELAY_MS = 2_000L
-    const val DELIVERY_DELAY_SCALE_MS = 1_000L
-    const val STUCK_DELAY_MS = 8_000L
     const val IDLE_DELAY_MS = 250L
 
     val mockLocations =
       listOf(
-        Location("Pharmacy", x = 10.0, y = 15.0, floor = 1),
-        Location("ICU", x = 60.0, y = 70.0, floor = 3),
-        Location("Lab", x = 30.0, y = 40.0, floor = 2),
-        Location("Storage", x = 5.0, y = 8.0, floor = 1),
-        Location("Radiology", x = 55.0, y = 35.0, floor = 2),
-        Location("Ward 3B", x = 80.0, y = 60.0, floor = 2),
+        GridPosition(10, 15, "Pharmacy"),
+        GridPosition(60, 70, "ICU"),
+        GridPosition(40, 40, "Lab"),
+        GridPosition(85, 12, "ER"),
+        GridPosition(5, 8, "Storage"),
+        GridPosition(55, 35, "Radiology"),
+        GridPosition(80, 60, "Ward 3B"),
       )
   }
 }
@@ -201,16 +187,15 @@ private fun List<DeliveryTask>.sortedForDisplay(): List<DeliveryTask> =
   )
 
 private fun TaskStatus.isActive(): Boolean =
-  this == TaskStatus.DISPATCHED || this == TaskStatus.IN_TRANSIT || this == TaskStatus.STUCK
+  this == TaskStatus.DISPATCHED || this == TaskStatus.IN_TRANSIT
 
 private fun TaskStatus.displayOrder(): Int =
   when (this) {
-    TaskStatus.STUCK -> 0
-    TaskStatus.IN_TRANSIT -> 1
-    TaskStatus.DISPATCHED -> 2
-    TaskStatus.QUEUED -> 3
-    TaskStatus.FAILED -> 4
-    TaskStatus.DELIVERED -> 5
+    TaskStatus.IN_TRANSIT -> 0
+    TaskStatus.DISPATCHED -> 1
+    TaskStatus.QUEUED -> 2
+    TaskStatus.FAILED -> 3
+    TaskStatus.DELIVERED -> 4
   }
 
 private fun Priority.queueOrder(): Int =
@@ -218,4 +203,3 @@ private fun Priority.queueOrder(): Int =
     Priority.HIGH -> 0
     Priority.NORMAL -> 1
   }
-

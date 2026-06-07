@@ -1,60 +1,31 @@
 package com.example.deliverz.core.domain
 
-import com.example.deliverz.features.delivery.domain.model.Location
+import com.example.deliverz.features.delivery.domain.model.GridPosition
+import com.example.deliverz.features.delivery.domain.usecase.FindShortestPathUseCase
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EstimateArrivalUseCaseTest {
-  private val useCase = EstimateArrivalUseCase()
+  private val useCase = EstimateArrivalUseCase(FindShortestPathUseCase())
 
   @Test
   fun sameFloor_knownCoords_returnsCorrectDuration() {
-    val from = Location("A", x = 0.0, y = 0.0, floor = 1)
-    val to = Location("B", x = 3.0, y = 4.0, floor = 1)
+    val from = GridPosition(1, 1, "A")
+    val to = GridPosition(4, 5, "B")
 
     val result = useCase.execute(from, to)
 
-    assertEquals(6.25, result.inWholeMilliseconds / 1000.0, 0.001)
+    // Manhattan distance is (4-1) + (5-1) = 3 + 4 = 7 steps.
+    // 7 steps * 250ms = 1750ms
+    assertEquals(1750L, result.inWholeMilliseconds)
   }
 
   @Test
-  fun twoFloorsApart_addsCorrectPenalty() {
-    val from = Location("A", x = 0.0, y = 0.0, floor = 1)
-    val to = Location("B", x = 0.0, y = 0.0, floor = 3)
-
-    val result = useCase.execute(from, to)
-
-    assertEquals(60, result.inWholeSeconds)
-  }
-
-  @Test
-  fun nullFloors_treatedAsFloorZero() {
-    val from = Location("A", x = 0.0, y = 0.0, floor = null)
-    val to = Location("B", x = 0.0, y = 0.0, floor = 2)
-
-    val result = useCase.execute(from, to)
-
-    assertEquals(60, result.inWholeSeconds)
-  }
-
-  @Test
-  fun sameLocation_returnsNearZeroDuration() {
-    val location = Location("A", x = 10.0, y = 15.0, floor = 1)
+  fun sameLocation_returnsZeroDuration() {
+    val location = GridPosition(10, 15, "A")
 
     val result = useCase.execute(location, location)
 
-    assertTrue(result.inWholeSeconds < 1)
-  }
-
-  @Test
-  fun oneFloorApart_addsSinglePenalty() {
-    val from = Location("A", x = 0.0, y = 0.0, floor = 1)
-    val to = Location("B", x = 0.0, y = 0.0, floor = 2)
-
-    val result = useCase.execute(from, to)
-
-    assertEquals(30, result.inWholeSeconds)
+    assertEquals(0L, result.inWholeMilliseconds)
   }
 }
-

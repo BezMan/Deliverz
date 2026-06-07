@@ -2,10 +2,11 @@ package com.example.deliverz.features.delivery.ui
 
 import com.example.deliverz.core.domain.EstimateArrivalUseCase
 import com.example.deliverz.features.delivery.domain.FakeDeliveryRepository
-import com.example.deliverz.features.delivery.domain.model.Location
+import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.usecase.CreateDeliveryTaskUseCase
+import com.example.deliverz.features.delivery.domain.usecase.FindShortestPathUseCase
 import com.example.deliverz.features.delivery.domain.usecase.RetryDeliveryTaskUseCase
 import com.example.deliverz.features.delivery.domain.usecase.UpdateTaskPriorityUseCase
 import kotlinx.coroutines.async
@@ -100,7 +101,7 @@ class DeliveryViewModelTest {
     scope: kotlinx.coroutines.CoroutineScope? = null,
   ): DeliveryViewModel =
     DeliveryViewModel(
-      createTaskUseCase = CreateDeliveryTaskUseCase(repository, EstimateArrivalUseCase()),
+      createTaskUseCase = CreateDeliveryTaskUseCase(repository, EstimateArrivalUseCase(FindShortestPathUseCase())),
       updateTaskPriorityUseCase = UpdateTaskPriorityUseCase(repository),
       retryDeliveryTaskUseCase = RetryDeliveryTaskUseCase(repository),
       repository = repository,
@@ -109,7 +110,7 @@ class DeliveryViewModelTest {
     )
 
   private companion object {
-    val pharmacy = Location("Pharmacy", x = 10.0, y = 15.0, floor = 1)
-    val icu = Location("ICU", x = 60.0, y = 70.0, floor = 3)
+    val pharmacy = GridPosition(10, 15, "Pharmacy")
+    val icu = GridPosition(60, 70, "ICU")
   }
 }

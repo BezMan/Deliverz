@@ -1,25 +1,31 @@
 package com.example.deliverz.features.delivery.domain
 
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
-import com.example.deliverz.features.delivery.domain.model.Location
+import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import com.example.deliverz.features.delivery.domain.result.DomainError
+import com.example.deliverz.features.delivery.domain.usecase.FindShortestPathUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
-class FakeDeliveryRepository : DeliveryRepository {
+class FakeDeliveryRepository(
+    private val findShortestPathUseCase: FindShortestPathUseCase = FindShortestPathUseCase()
+) : DeliveryRepository {
   private val tasks = MutableStateFlow<List<DeliveryTask>>(emptyList())
   private var nextId = 1
   private var nextCreatedAt = 1L
 
   override suspend fun createTask(
     priority: Priority,
-    origin: Location,
-    destination: Location,
+    origin: GridPosition,
+    destination: GridPosition,
     estimatedArrivalSeconds: Long,
   ): DeliveryResult<DeliveryTask> {
+    val path = findShortestPathUseCase.execute(origin, destination)
+      ?: return DeliveryResult.Error(DomainError.InvalidTask("No path found"))
+
     val task =
       DeliveryTask(
         id = "task-${nextId++}",
@@ -31,6 +37,8 @@ class FakeDeliveryRepository : DeliveryRepository {
         assignedRobotId = null,
         estimatedArrivalSeconds = estimatedArrivalSeconds,
         errorMessage = null,
+        path = path,
+        currentPathIndex = 0
       )
     tasks.value += task
     return DeliveryResult.Success(task)
@@ -59,12 +67,19 @@ class FakeDeliveryRepository : DeliveryRepository {
         retryCount = task.retryCount + 1,
         errorMessage = null,
         assignedRobotId = null,
+        currentPathIndex = 0,
+        completedAt = null
       )
     tasks.value = tasks.value.map { if (it.id == taskId) retried else it }
     return DeliveryResult.Success(retried)
   }
 
-  override fun getMockLocations(): List<Location> = listOf(pharmacy, icu)
+  override suspend fun cancelTask(taskId: String): DeliveryResult<Unit> {
+    tasks.value = tasks.value.filter { it.id != taskId }
+    return DeliveryResult.Success(Unit)
+  }
+
+  override fun getMockLocations(): List<GridPosition> = listOf(pharmacy, icu)
 
   fun addTask(
     status: TaskStatus,
@@ -72,6 +87,7 @@ class FakeDeliveryRepository : DeliveryRepository {
     retryCount: Int = 0,
     errorMessage: String? = null,
   ): DeliveryTask {
+    val path = findShortestPathUseCase.execute(pharmacy, icu) ?: emptyList()
     val task =
       DeliveryTask(
         id = "task-${nextId++}",
@@ -84,6 +100,8 @@ class FakeDeliveryRepository : DeliveryRepository {
         estimatedArrivalSeconds = 120,
         retryCount = retryCount,
         errorMessage = errorMessage,
+        path = path,
+        currentPathIndex = 0
       )
     tasks.value += task
     return task
@@ -92,8 +110,7 @@ class FakeDeliveryRepository : DeliveryRepository {
   fun task(id: String): DeliveryTask = tasks.value.first { it.id == id }
 
   private companion object {
-    val pharmacy = Location("Pharmacy", x = 10.0, y = 15.0, floor = 1)
-    val icu = Location("ICU", x = 60.0, y = 70.0, floor = 3)
+    val pharmacy = GridPosition(10, 15, "Pharmacy")
+    val icu = GridPosition(60, 70, "ICU")
   }
 }
-

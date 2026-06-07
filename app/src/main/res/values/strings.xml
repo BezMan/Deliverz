@@ -8,7 +8,6 @@
     <string name="status_queued">Queued</string>
     <string name="status_dispatched">Dispatched</string>
     <string name="status_in_transit">In transit</string>
-    <string name="status_stuck">Re-routing</string>
     <string name="status_delivered">Delivered</string>
     <string name="status_failed">Failed</string>
     <string name="priority_high">High</string>

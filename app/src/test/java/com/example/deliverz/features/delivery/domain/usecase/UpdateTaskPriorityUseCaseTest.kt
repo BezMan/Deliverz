@@ -45,16 +45,6 @@ class UpdateTaskPriorityUseCaseTest {
   }
 
   @Test
-  fun stuckTask_returnsInvalidPriorityChangeError_withReRoutingMessage() = runTest {
-    val task = repository.addTask(status = TaskStatus.STUCK)
-
-    val result = useCase.execute(task.id, Priority.HIGH)
-
-    val error = (result as DeliveryResult.Error).error
-    assertEquals(DomainError.InvalidPriorityChange("Robot is re-routing"), error)
-  }
-
-  @Test
   fun deliveredTask_returnsInvalidPriorityChangeError() = runTest {
     val task = repository.addTask(status = TaskStatus.DELIVERED)
 

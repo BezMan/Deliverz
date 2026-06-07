@@ -2,7 +2,7 @@ package com.example.deliverz.features.delivery.domain.usecase
 
 import com.example.deliverz.core.domain.EstimateArrivalUseCase
 import com.example.deliverz.features.delivery.domain.FakeDeliveryRepository
-import com.example.deliverz.features.delivery.domain.model.Location
+import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
@@ -14,8 +14,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CreateDeliveryTaskUseCaseTest {
-  private val repository = FakeDeliveryRepository()
-  private val useCase = CreateDeliveryTaskUseCase(repository, EstimateArrivalUseCase())
+  private val findShortestPathUseCase = FindShortestPathUseCase()
+  private val repository = FakeDeliveryRepository(findShortestPathUseCase)
+  private val useCase = CreateDeliveryTaskUseCase(repository, EstimateArrivalUseCase(findShortestPathUseCase))
 
   @Test
   fun validInput_createsTaskWithQueuedStatus() = runTest {
@@ -63,8 +64,7 @@ class CreateDeliveryTaskUseCaseTest {
   }
 
   private companion object {
-    val pharmacy = Location("Pharmacy", x = 10.0, y = 15.0, floor = 1)
-    val icu = Location("ICU", x = 60.0, y = 70.0, floor = 3)
+    val pharmacy = GridPosition(10, 15, "Pharmacy")
+    val icu = GridPosition(60, 70, "ICU")
   }
 }
-

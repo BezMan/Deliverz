@@ -25,7 +25,6 @@ constructor(
       when (task.status) {
         TaskStatus.QUEUED, TaskStatus.DISPATCHED -> null
         TaskStatus.IN_TRANSIT -> DomainError.InvalidPriorityChange("Robot already en route")
-        TaskStatus.STUCK -> DomainError.InvalidPriorityChange("Robot is re-routing")
         TaskStatus.DELIVERED, TaskStatus.FAILED ->
           DomainError.InvalidPriorityChange("Task already completed")
       }

@@ -1,6 +1,5 @@
 package com.example.deliverz.features.delivery.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,16 +38,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.deliverz.R
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
-import com.example.deliverz.features.delivery.domain.model.Location
+import com.example.deliverz.features.delivery.domain.model.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.theme.DeliverzTheme
@@ -206,7 +203,7 @@ private fun TaskSections(
   onCancelClick: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val active = tasks.filter { it.status == TaskStatus.STUCK || it.status == TaskStatus.IN_TRANSIT || it.status == TaskStatus.DISPATCHED }
+  val active = tasks.filter { it.status == TaskStatus.IN_TRANSIT || it.status == TaskStatus.DISPATCHED }
   val queued = tasks.filter { it.status == TaskStatus.QUEUED }
   val history = tasks.filter { it.status == TaskStatus.FAILED || it.status == TaskStatus.DELIVERED }
   val activeTitle = stringResource(R.string.section_active)
@@ -276,14 +273,12 @@ private fun TaskCard(
   modifier: Modifier = Modifier,
 ) {
   val isPriorityEnabled = task.status == TaskStatus.QUEUED || task.status == TaskStatus.DISPATCHED
-  val isStuck = task.status == TaskStatus.STUCK
   val isCancelable = task.status != TaskStatus.DELIVERED && task.status != TaskStatus.FAILED
 
   Surface(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.medium,
-    tonalElevation = if (isStuck) 8.dp else 1.dp,
-    border = if (isStuck) BorderStroke(2.dp, MaterialTheme.colorScheme.error) else null
+    tonalElevation = 1.dp,
   ) {
     Column(
       modifier = Modifier.padding(14.dp),
@@ -303,9 +298,26 @@ private fun TaskCard(
       }
 
       Text(
-        text = "${task.origin.label} (F${task.origin.floor ?: 0}) -> ${task.destination.label} (F${task.destination.floor ?: 0})",
+        text = "${task.origin.label ?: "(${task.origin.x}, ${task.origin.y})"} -> ${task.destination.label ?: "(${task.destination.x}, ${task.destination.y})"} ",
         style = MaterialTheme.typography.bodyLarge
       )
+
+      if (task.status == TaskStatus.IN_TRANSIT) {
+        val currentPos = task.currentPosition
+        if (currentPos != null) {
+          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+              text = "Position: (${currentPos.x}, ${currentPos.y}) | Steps Left: ${task.remainingSteps}",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.secondary
+            )
+            androidx.compose.material3.LinearProgressIndicator(
+              progress = { task.progress },
+              modifier = Modifier.fillMaxWidth(),
+            )
+          }
+        }
+      }
 
       if (task.completedAt != null) {
         Column {
@@ -337,8 +349,8 @@ private fun TaskCard(
           if (eta.isNotEmpty()) {
             Text(
               text = eta,
-              style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (isStuck) FontWeight.Bold else FontWeight.Normal),
-              color = if (isStuck) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurface
             )
           }
         }
@@ -379,7 +391,6 @@ private fun TaskCard(
 @Composable
 private fun StatusBadge(status: TaskStatus) {
   val containerColor = when (status) {
-    TaskStatus.STUCK -> MaterialTheme.colorScheme.errorContainer
     TaskStatus.IN_TRANSIT -> MaterialTheme.colorScheme.primaryContainer
     TaskStatus.DISPATCHED -> MaterialTheme.colorScheme.secondaryContainer
     TaskStatus.DELIVERED -> MaterialTheme.colorScheme.tertiaryContainer
@@ -387,7 +398,6 @@ private fun StatusBadge(status: TaskStatus) {
     TaskStatus.QUEUED -> MaterialTheme.colorScheme.surfaceVariant
   }
   val contentColor = when (status) {
-    TaskStatus.STUCK -> MaterialTheme.colorScheme.onErrorContainer
     TaskStatus.IN_TRANSIT -> MaterialTheme.colorScheme.onPrimaryContainer
     TaskStatus.DISPATCHED -> MaterialTheme.colorScheme.onSecondaryContainer
     TaskStatus.DELIVERED -> MaterialTheme.colorScheme.onTertiaryContainer
@@ -412,7 +422,6 @@ private fun StatusBadge(status: TaskStatus) {
 private fun etaText(task: DeliveryTask, etaSeconds: Long?): String =
   when (task.status) {
     TaskStatus.IN_TRANSIT -> stringResource(R.string.eta_value, (etaSeconds ?: 0).formatEta())
-    TaskStatus.STUCK -> stringResource(R.string.eta_value, (etaSeconds ?: 0).formatEta())
     TaskStatus.DISPATCHED -> stringResource(R.string.eta_value, (task.estimatedArrivalSeconds ?: 0).formatEta())
     else -> ""
   }
@@ -434,7 +443,6 @@ private fun TaskStatus.label(): String =
     TaskStatus.QUEUED -> stringResource(R.string.status_queued)
     TaskStatus.DISPATCHED -> stringResource(R.string.status_dispatched)
     TaskStatus.IN_TRANSIT -> stringResource(R.string.status_in_transit)
-    TaskStatus.STUCK -> stringResource(R.string.status_stuck)
     TaskStatus.DELIVERED -> stringResource(R.string.status_delivered)
     TaskStatus.FAILED -> stringResource(R.string.status_failed)
   }
@@ -476,7 +484,6 @@ private fun TaskListContentMixedPreview() {
 
 private val sampleTasks =
   listOf(
-    sampleTask("1", TaskStatus.STUCK, Priority.HIGH, error = "Obstacle detected - re-routing"),
     sampleTask("2", TaskStatus.IN_TRANSIT, Priority.NORMAL),
     sampleTask("3", TaskStatus.QUEUED, Priority.HIGH),
     sampleTask("4", TaskStatus.FAILED, Priority.NORMAL, error = "Could not re-route"),
@@ -492,8 +499,8 @@ private fun sampleTask(
     id = id,
     createdAt = System.currentTimeMillis(),
     priority = priority,
-    origin = Location("Pharmacy", 10.0, 15.0, 1),
-    destination = Location("ICU", 60.0, 70.0, 3),
+    origin = GridPosition(10, 15, "Pharmacy"),
+    destination = GridPosition(60, 70, "ICU"),
     status = status,
     assignedRobotId = if (status == TaskStatus.QUEUED) null else "robot-1",
     estimatedArrivalSeconds = 120,
