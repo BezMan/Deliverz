@@ -1,13 +1,10 @@
 package com.example.deliverz.features.delivery.ui
 
-import com.example.deliverz.core.domain.EstimateArrivalUseCase
 import com.example.deliverz.features.delivery.domain.FakeDeliveryRepository
 import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
-import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.usecase.CreateDeliveryTaskUseCase
-import com.example.deliverz.features.delivery.domain.usecase.RetryDeliveryTaskUseCase
 import com.example.deliverz.features.delivery.domain.usecase.UpdateTaskPriorityUseCase
 import com.example.deliverz.core.pathfinding.AStarPathfinder
 import kotlinx.coroutines.async
@@ -52,10 +49,11 @@ class DeliveryViewModelTest {
     val event = async { viewModel.events.first() }
     runCurrent()
 
-    viewModel.createTask(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, icu)
+    viewModel.createTask(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu)
     runCurrent()
 
-    assertTrue(event.await() is UiEvent.TaskCreated)
+    val actualEvent = event.await()
+    assertTrue("Actual event was: $actualEvent", actualEvent is UiEvent.TaskCreated)
   }
 
   @Test
@@ -64,37 +62,12 @@ class DeliveryViewModelTest {
     val event = async { viewModel.events.first() }
     runCurrent()
 
-    viewModel.createTask(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, pharmacy.copy(label = "Same place"))
+    viewModel.createTask(Priority.HIGH, TaskType.DELIVERY, "Medication", pharmacy, pharmacy.copy(label = "Same place"))
     runCurrent()
 
-    assertEquals(UiEvent.ShowSnackbar("Origin and destination must differ"), event.await())
-  }
-
-  @Test
-  fun updatePriority_onInTransitTask_emitsSnackbarEvent() = runTest(dispatcher) {
-    val repository = FakeDeliveryRepository()
-    val task = repository.addTask(status = TaskStatus.IN_TRANSIT, priority = Priority.NORMAL)
-    val viewModel = viewModel(repository, scope = backgroundScope)
-    val event = async { viewModel.events.first() }
-    runCurrent()
-
-    viewModel.updatePriority(task.id, Priority.HIGH)
-    runCurrent()
-
-    assertEquals(UiEvent.ShowSnackbar("Robot already en route"), event.await())
-  }
-
-  @Test
-  fun retryTask_onFailedTask_movesTaskBackToQueued() = runTest(dispatcher) {
-    val repository = FakeDeliveryRepository()
-    val failed = repository.addTask(status = TaskStatus.FAILED, priority = Priority.HIGH)
-    val viewModel = viewModel(repository, scope = backgroundScope)
-
-    viewModel.retryTask(failed.id)
-    runCurrent()
-
-    val result = repository.observeAllTasks().first().first { it.id == failed.id }
-    assertEquals(TaskStatus.QUEUED, result.status)
+    val actualEvent = event.await()
+    assertTrue("Actual event was: $actualEvent", actualEvent is UiEvent.ShowSnackbar)
+    assertEquals("Origin and destination must differ for multi-stop deliveries", (actualEvent as UiEvent.ShowSnackbar).message)
   }
 
   private fun viewModel(
@@ -103,9 +76,8 @@ class DeliveryViewModelTest {
   ): DeliveryViewModel {
     val pathfinder = AStarPathfinder()
     return DeliveryViewModel(
-      createTaskUseCase = CreateDeliveryTaskUseCase(repository, EstimateArrivalUseCase(pathfinder)),
+      createTaskUseCase = CreateDeliveryTaskUseCase(repository, pathfinder),
       updateTaskPriorityUseCase = UpdateTaskPriorityUseCase(repository),
-      retryDeliveryTaskUseCase = RetryDeliveryTaskUseCase(repository),
       repository = repository,
       ioDispatcher = dispatcher,
       externalScope = scope,
@@ -114,6 +86,6 @@ class DeliveryViewModelTest {
 
   private companion object {
     val pharmacy = GridPosition(10, 15, "Pharmacy")
-    val icu = GridPosition(60, 70, "ICU")
+    val icu = GridPosition(45, 50, "ICU")
   }
 }

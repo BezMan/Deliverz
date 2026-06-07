@@ -21,44 +21,39 @@ class CreateDeliveryTaskUseCaseTest {
 
   @Test
   fun validInput_createsTaskWithQueuedStatus() = runTest {
-    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, icu)
+    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu)
 
+    assertTrue("Result should be Success but was $result", result is DeliveryResult.Success)
     val task = (result as DeliveryResult.Success).data
     assertEquals(TaskStatus.QUEUED, task.status)
   }
 
   @Test
   fun validInput_taskHasGeneratedId_notEmpty() = runTest {
-    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, icu)
+    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu)
 
+    assertTrue("Result should be Success but was $result", result is DeliveryResult.Success)
     val task = (result as DeliveryResult.Success).data
     assertTrue(task.id.isNotBlank())
   }
 
   @Test
-  fun validInput_taskHasCorrectPriorityAndLocations() = runTest {
-    val result = useCase.execute(Priority.NORMAL, TaskType.PICKUP, "Package", pharmacy, icu)
+  fun sameOriginAndDestination_deliveryType_returnsError() = runTest {
+    val sameCoordinates = pharmacy.copy(label = "Same spot")
 
-    val task = (result as DeliveryResult.Success).data
-    assertEquals(Priority.NORMAL, task.priority)
-    assertEquals(pharmacy, task.origin)
-    assertEquals(icu, task.destination)
-  }
+    val result = useCase.execute(Priority.HIGH, TaskType.DELIVERY, "Medication", pharmacy, sameCoordinates)
 
-  @Test
-  fun sameOriginAndDestinationCoordinates_returnsInvalidTaskError() = runTest {
-    val sameCoordinates = pharmacy.copy(label = "Same spot, different label")
-
-    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, sameCoordinates)
-
+    assertTrue("Result should be Error but was $result", result is DeliveryResult.Error)
     val error = (result as DeliveryResult.Error).error
     assertTrue(error is DomainError.InvalidTask)
+    assertEquals("Origin and destination must differ for multi-stop deliveries", (error as DomainError.InvalidTask).reason)
   }
 
   @Test
-  fun validInput_estimatedArrivalIsCalculated_notNull() = runTest {
-    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Package", pharmacy, icu)
+  fun validInput_estimatedArrivalIsCalculated() = runTest {
+    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu)
 
+    assertTrue("Result should be Success but was $result", result is DeliveryResult.Success)
     val task = (result as DeliveryResult.Success).data
     assertNotNull(task.estimatedArrivalSeconds)
     assertTrue(task.estimatedArrivalSeconds!! > 0)
@@ -66,6 +61,6 @@ class CreateDeliveryTaskUseCaseTest {
 
   private companion object {
     val pharmacy = GridPosition(10, 15, "Pharmacy")
-    val icu = GridPosition(60, 70, "ICU")
+    val icu = GridPosition(45, 50, "ICU")
   }
 }

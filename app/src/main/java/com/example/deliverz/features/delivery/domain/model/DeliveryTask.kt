@@ -16,7 +16,6 @@ data class DeliveryTask(
   val status: TaskStatus,
   val assignedRobotId: String? = null,
   val estimatedArrivalSeconds: Long?,
-  val retryCount: Int = 0,
   val errorMessage: String? = null,
   val path: List<GridPosition> = emptyList(),
   val servicePath: List<GridPosition> = emptyList(),

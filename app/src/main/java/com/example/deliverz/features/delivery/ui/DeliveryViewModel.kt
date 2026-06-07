@@ -14,7 +14,6 @@ import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import com.example.deliverz.features.delivery.domain.result.DomainError
 import com.example.deliverz.features.delivery.domain.usecase.CreateDeliveryTaskUseCase
-import com.example.deliverz.features.delivery.domain.usecase.RetryDeliveryTaskUseCase
 import com.example.deliverz.features.delivery.domain.usecase.UpdateTaskPriorityUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -37,7 +36,6 @@ class DeliveryViewModel
 constructor(
     private val createTaskUseCase: CreateDeliveryTaskUseCase,
     private val updateTaskPriorityUseCase: UpdateTaskPriorityUseCase,
-    private val retryDeliveryTaskUseCase: RetryDeliveryTaskUseCase,
     private val repository: DeliveryRepository,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @param:TestScope private val externalScope: kotlinx.coroutines.CoroutineScope? = null,
@@ -71,7 +69,7 @@ constructor(
       repository.observeAllTasks().collect { tasks ->
         latestTasks = tasks
         tasks.forEach { task ->
-          if (task.status == TaskStatus.IN_TRANSIT && countdownJobs[task.id] == null) {
+          if ((task.status == TaskStatus.DISPATCHED || task.status == TaskStatus.IN_TRANSIT) && countdownJobs[task.id] == null) {
             startCountdown(task.id, task.estimatedArrivalSeconds ?: 0)
           }
         }
@@ -99,15 +97,6 @@ constructor(
     }
   }
 
-  fun retryTask(taskId: String) {
-    scope.launch {
-      when (val result = withContext(ioDispatcher) { retryDeliveryTaskUseCase.execute(taskId) }) {
-        is DeliveryResult.Success -> Unit
-        is DeliveryResult.Error -> eventsChannel.send(UiEvent.ShowSnackbar(result.error.message()))
-      }
-    }
-  }
-
   fun cancelTask(taskId: String) {
     scope.launch {
       when (val result = withContext(ioDispatcher) { repository.cancelTask(taskId) }) {
@@ -126,7 +115,7 @@ constructor(
             kotlinx.coroutines.delay(1000)
             val task = latestTasks.firstOrNull { it.id == taskId } ?: return@launch
             when (task.status) {
-              TaskStatus.IN_TRANSIT -> decrementCountdown(taskId)
+              TaskStatus.DISPATCHED, TaskStatus.IN_TRANSIT -> decrementCountdown(taskId)
               TaskStatus.DELIVERED, TaskStatus.FAILED -> return@launch
               else -> Unit
             }

@@ -22,6 +22,9 @@ import com.example.deliverz.features.delivery.domain.model.DeliveryTask
 import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 
+import androidx.compose.ui.tooling.preview.Preview
+import com.example.deliverz.theme.DeliverzTheme
+
 @Composable
 fun RobotMapView(
   robotPosition: GridPosition,
@@ -113,4 +116,16 @@ fun RobotMapView(
       size = Size(cellSize * 2.0f, cellSize * 2.0f)
     )
   }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun RobotMapViewPreview() {
+    DeliverzTheme {
+        RobotMapView(
+            robotPosition = GridPosition(10, 10),
+            activeTask = null,
+            locations = listOf(GridPosition(10, 15, "Pharmacy"))
+        )
+    }
 }

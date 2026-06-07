@@ -89,15 +89,6 @@ constructor(
     return DeliveryResult.Success(Unit)
   }
 
-  override suspend fun retryTask(taskId: String): DeliveryResult<DeliveryTask> {
-    val existing = tasks.value.firstOrNull { it.id == taskId } ?: return DeliveryResult.Error(DomainError.TaskNotFound)
-    val path = pathfinder.findPath(existing.origin, existing.destination) ?: return DeliveryResult.Error(DomainError.InvalidTask("No path found for retry"))
-    val retried = existing.copy(status = TaskStatus.QUEUED, assignedRobotId = null, retryCount = existing.retryCount + 1, errorMessage = null, path = path, currentPathIndex = 0, completedAt = null)
-    tasks.value = tasks.value.replace(retried)
-    ensureQueueProcessor()
-    return DeliveryResult.Success(retried)
-  }
-
   override suspend fun cancelTask(taskId: String): DeliveryResult<Unit> {
     tasks.value = tasks.value.filter { it.id != taskId }
     return DeliveryResult.Success(Unit)
@@ -116,7 +107,10 @@ constructor(
         val currentTasks = tasks.value
         if (currentTasks.any { it.status.isActive() }) {
           val activeTask = currentTasks.first { it.status.isActive() }
-          if (tasks.value.none { it.id == activeTask.id }) { } else { delay(IDLE_DELAY_MS); continue }
+          if (tasks.value.any { it.id == activeTask.id }) {
+              delay(IDLE_DELAY_MS)
+              continue
+          }
         }
         val nextTask = tasks.value.nextQueuedTask(robotState.value.currentPosition, pathfinder) ?: run { delay(IDLE_DELAY_MS); continue }
         runTask(nextTask)

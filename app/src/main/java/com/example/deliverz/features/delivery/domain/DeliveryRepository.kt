@@ -26,8 +26,6 @@ interface DeliveryRepository {
     newPriority: Priority,
   ): DeliveryResult<Unit>
 
-  suspend fun retryTask(taskId: String): DeliveryResult<DeliveryTask>
-
   suspend fun cancelTask(taskId: String): DeliveryResult<Unit>
 
   fun getMockLocations(): List<GridPosition>

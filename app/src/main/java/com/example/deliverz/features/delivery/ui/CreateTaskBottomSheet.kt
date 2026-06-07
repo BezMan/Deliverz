@@ -21,6 +21,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.deliverz.R
 import com.example.deliverz.core.pathfinding.AStarPathfinder
@@ -36,6 +38,7 @@ import com.example.deliverz.core.util.RobotConstants
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.core.pathfinding.hasSameCoordinatesAs
+import com.example.deliverz.theme.DeliverzTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -330,3 +333,20 @@ private fun Long.formatEtaMillis(): String {
 }
 
 private fun String.capitalize(): String = this.replaceFirstChar { it.uppercase() }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(showBackground = true)
+@Composable
+private fun CreateTaskBottomSheetPreview() {
+    DeliverzTheme {
+        CreateTaskBottomSheet(
+            onDismiss = {},
+            onSubmit = { _, _, _, _, _ -> },
+            locations = listOf(GridPosition(1,1, "Dock"), GridPosition(10,10, "Pharmacy")),
+            packageOptions = listOf("Food", "Water"),
+            inventory = listOf("Medication"),
+            robotPosition = GridPosition(1,1),
+            sheetState = rememberModalBottomSheetState()
+        )
+    }
+}

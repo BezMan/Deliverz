@@ -16,7 +16,7 @@ class FakeDeliveryRepository(
     private val pathfinder: AStarPathfinder = AStarPathfinder()
 ) : DeliveryRepository {
   private val tasks = MutableStateFlow<List<DeliveryTask>>(emptyList())
-  private val robot = MutableStateFlow(RobotState(GridPosition(1, 1), emptyList()))
+  private val robot = MutableStateFlow(RobotState(GridPosition(1, 1), emptyList(), 0))
   private var nextId = 1
   private var nextCreatedAt = 1L
 
@@ -61,25 +61,8 @@ class FakeDeliveryRepository(
     if (tasks.value.none { it.id == taskId }) {
       return DeliveryResult.Error(DomainError.TaskNotFound)
     }
-
     tasks.value = tasks.value.map { if (it.id == taskId) it.copy(priority = newPriority) else it }
     return DeliveryResult.Success(Unit)
-  }
-
-  override suspend fun retryTask(taskId: String): DeliveryResult<DeliveryTask> {
-    val task = tasks.value.firstOrNull { it.id == taskId }
-      ?: return DeliveryResult.Error(DomainError.TaskNotFound)
-    val retried =
-      task.copy(
-        status = TaskStatus.QUEUED,
-        retryCount = task.retryCount + 1,
-        errorMessage = null,
-        assignedRobotId = null,
-        currentPathIndex = 0,
-        completedAt = null
-      )
-    tasks.value = tasks.value.map { if (it.id == taskId) retried else it }
-    return DeliveryResult.Success(retried)
   }
 
   override suspend fun cancelTask(taskId: String): DeliveryResult<Unit> {
@@ -92,7 +75,7 @@ class FakeDeliveryRepository(
   fun addTask(
     status: TaskStatus,
     priority: Priority = Priority.NORMAL,
-    retryCount: Int = 0,
+    type: TaskType = TaskType.DELIVERY,
     errorMessage: String? = null,
   ): DeliveryTask {
     val path = pathfinder.findPath(pharmacy, icu) ?: emptyList()
@@ -101,20 +84,23 @@ class FakeDeliveryRepository(
         id = "task-${nextId++}",
         createdAt = nextCreatedAt++,
         priority = priority,
-        type = TaskType.PICKUP,
+        type = type,
         packageName = "Test",
         origin = pharmacy,
         destination = icu,
         status = status,
         assignedRobotId = if (status == TaskStatus.QUEUED) null else "robot-1",
         estimatedArrivalSeconds = 120,
-        retryCount = retryCount,
         errorMessage = errorMessage,
         path = path,
         currentPathIndex = 0
       )
     tasks.value += task
     return task
+  }
+
+  fun setRobotPosition(pos: GridPosition) {
+      robot.value = robot.value.copy(currentPosition = pos)
   }
 
   fun task(id: String): DeliveryTask = tasks.value.first { it.id == id }

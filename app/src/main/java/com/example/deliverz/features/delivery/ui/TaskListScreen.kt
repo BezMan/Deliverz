@@ -39,7 +39,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +62,6 @@ import com.example.deliverz.theme.DeliverzTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 private val Purple = Color(0xFF7E57C2)
 
@@ -77,7 +75,6 @@ fun TaskListScreen(
   val robotState by viewModel.robotState.collectAsStateWithLifecycle()
   val etaCountdowns by viewModel.etaCountdowns.collectAsStateWithLifecycle()
   
-  val snackbarHostState = remember { SnackbarHostState() }
   val context = LocalContext.current
 
   var showCreateSheet by remember { mutableStateOf(false) }
@@ -89,7 +86,6 @@ fun TaskListScreen(
     viewModel.events.collect { event ->
       when (event) {
         is UiEvent.ShowSnackbar -> {
-          // Use standard Toast for visibility over BottomSheet
           android.widget.Toast.makeText(context, event.message, android.widget.Toast.LENGTH_LONG).show()
         }
         is UiEvent.TaskCreated -> {
@@ -101,7 +97,6 @@ fun TaskListScreen(
 
   Scaffold(
     modifier = modifier,
-    snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
       FloatingActionButton(
         onClick = { showCreateSheet = true },
@@ -118,7 +113,6 @@ fun TaskListScreen(
     Column(modifier = Modifier.fillMaxSize().padding(padding)) {
         Surface(tonalElevation = 4.dp) {
             Column(modifier = Modifier.padding(16.dp)) {
-                // 1. Map View with Border
                 val activeTask = (uiState as? DeliveryUiState.Success)?.tasks?.firstOrNull { it.status == TaskStatus.IN_TRANSIT || it.status == TaskStatus.DISPATCHED }
                 Box(
                     modifier = Modifier
@@ -139,7 +133,6 @@ fun TaskListScreen(
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // 2. Robot Dashboard BELOW the map
                 Text("Robot Dashboard", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Pos: (${robotState.currentPosition.x}, ${robotState.currentPosition.y}) | Steps: ${robotState.totalStepsTaken}", 
@@ -160,7 +153,6 @@ fun TaskListScreen(
             val newPriority = if (task.priority == Priority.HIGH) Priority.NORMAL else Priority.HIGH
             viewModel.updatePriority(task.id, newPriority)
           },
-          onRetryClick = { taskId -> viewModel.retryTask(taskId) },
           onCancelClick = { taskId -> taskToCancel = taskId },
           modifier = Modifier.weight(1f),
         )
@@ -210,7 +202,6 @@ fun TaskListContent(
   state: DeliveryUiState,
   etaCountdowns: Map<String, Long>,
   onPriorityToggle: (DeliveryTask) -> Unit,
-  onRetryClick: (String) -> Unit,
   onCancelClick: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -222,7 +213,6 @@ fun TaskListContent(
         tasks = state.tasks,
         etaCountdowns = etaCountdowns,
         onPriorityToggle = onPriorityToggle,
-        onRetryClick = onRetryClick,
         onCancelClick = onCancelClick,
         modifier = modifier,
       )
@@ -255,7 +245,6 @@ private fun TaskSections(
   tasks: List<DeliveryTask>,
   etaCountdowns: Map<String, Long>,
   onPriorityToggle: (DeliveryTask) -> Unit,
-  onRetryClick: (String) -> Unit,
   onCancelClick: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -274,9 +263,9 @@ private fun TaskSections(
     if (tasks.isEmpty()) {
       item { EmptyTasksMessage() }
     }
-    taskSection(activeTitle, active, etaCountdowns, onPriorityToggle, onRetryClick, onCancelClick, false)
-    taskSection(queuedTitle, queued, etaCountdowns, onPriorityToggle, onRetryClick, onCancelClick, false)
-    taskSection(historyTitle, history, etaCountdowns, onPriorityToggle, onRetryClick, onCancelClick, true)
+    taskSection(activeTitle, active, etaCountdowns, onPriorityToggle, onCancelClick, false)
+    taskSection(queuedTitle, queued, etaCountdowns, onPriorityToggle, onCancelClick, false)
+    taskSection(historyTitle, history, etaCountdowns, onPriorityToggle, onCancelClick, true)
   }
 }
 
@@ -285,7 +274,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.taskSection(
   tasks: List<DeliveryTask>,
   etaCountdowns: Map<String, Long>,
   onPriorityToggle: (DeliveryTask) -> Unit,
-  onRetryClick: (String) -> Unit,
   onCancelClick: (String) -> Unit,
   isHistory: Boolean
 ) {
@@ -296,7 +284,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.taskSection(
       task = task,
       etaSeconds = etaCountdowns[task.id],
       onPriorityClick = { onPriorityToggle(task) },
-      onRetryClick = { onRetryClick(task.id) },
       onCancelClick = { onCancelClick(task.id) },
       isHistory = isHistory
     )
@@ -326,7 +313,6 @@ private fun TaskCard(
   task: DeliveryTask,
   etaSeconds: Long?,
   onPriorityClick: () -> Unit,
-  onRetryClick: () -> Unit,
   onCancelClick: () -> Unit,
   isHistory: Boolean,
   modifier: Modifier = Modifier,
@@ -429,16 +415,6 @@ private fun TaskCard(
               Text("Cancel")
             }
           }
-
-          if (task.status == TaskStatus.FAILED) {
-            Button(
-              onClick = onRetryClick,
-              contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-              modifier = Modifier.height(32.dp)
-            ) {
-              Text(text = stringResource(R.string.action_retry), style = MaterialTheme.typography.labelMedium)
-            }
-          }
         }
       }
 
@@ -532,7 +508,6 @@ private fun TaskListContentEmptyPreview() {
       state = DeliveryUiState.Success(emptyList()),
       etaCountdowns = emptyMap(),
       onPriorityToggle = {},
-      onRetryClick = {},
       onCancelClick = {}
     )
   }
@@ -546,7 +521,6 @@ private fun TaskListContentMixedPreview() {
       state = DeliveryUiState.Success(sampleTasks),
       etaCountdowns = mapOf("2" to 85),
       onPriorityToggle = {},
-      onRetryClick = {},
       onCancelClick = {}
     )
   }
