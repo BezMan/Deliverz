@@ -9,7 +9,6 @@ import com.example.deliverz.features.delivery.domain.model.DeliveryTask
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.RobotState
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
-import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import com.example.deliverz.features.delivery.domain.result.DomainError
 import java.util.UUID
@@ -36,30 +35,11 @@ constructor(
 
   override suspend fun createTask(
     priority: Priority,
-    type: TaskType,
     packageName: String,
     origin: GridPosition,
     destination: GridPosition,
     estimatedArrivalSeconds: Long,
   ): DeliveryResult<DeliveryTask> {
-    val allTasks = tasks.value
-    val currentRobot = robotState.value
-
-    if (type == TaskType.PICKUP) {
-      if (currentRobot.inventory.size >= currentRobot.maxCapacity) {
-        return DeliveryResult.Error(DomainError.InvalidTask("Robot is at max capacity"))
-      }
-      val isPackageBeingPickedUp = allTasks.filter { it.status != TaskStatus.DELIVERED && it.status != TaskStatus.FAILED }
-        .any { it.packageName.equals(packageName, ignoreCase = true) }
-      if (isPackageBeingPickedUp) {
-        return DeliveryResult.Error(DomainError.InvalidTask("Package '$packageName' is already targeted by another task"))
-      }
-    } else {
-      if (!currentRobot.inventory.contains(packageName)) {
-        return DeliveryResult.Error(DomainError.InvalidTask("Package '$packageName' is not in robot inventory"))
-      }
-    }
-
     val path = pathfinder.findPath(origin, destination)
       ?: return DeliveryResult.Error(DomainError.InvalidTask("No path found between locations"))
 
@@ -68,7 +48,6 @@ constructor(
         id = UUID.randomUUID().toString(),
         createdAt = System.currentTimeMillis(),
         priority = priority,
-        type = type,
         packageName = packageName,
         origin = origin,
         destination = destination,
@@ -120,13 +99,13 @@ constructor(
         if (currentTasks.any { it.status.isActive() }) {
           val activeTask = currentTasks.first { it.status.isActive() }
           if (tasks.value.none { it.id == activeTask.id }) {
-              // Task might have been cancelled
+              // Task cancelled
           } else {
               delay(IDLE_DELAY_MS)
               continue
           }
         }
-        val nextTask = tasks.value.nextQueuedTask(robotState.value.currentPosition) ?: run { delay(IDLE_DELAY_MS); continue }
+        val nextTask = tasks.value.nextQueuedTask(robotState.value.currentPosition, pathfinder) ?: run { delay(IDLE_DELAY_MS); continue }
         runTask(nextTask)
       }
     }.also { queueJob = it }
@@ -138,7 +117,6 @@ constructor(
         pathfinder.findPath(currentPos, task.origin) ?: emptyList()
     } else emptyList<GridPosition>()
 
-    // ETA is the "dead time" (time to reach origin)
     val deadTimeSeconds = ((servicePath.size - 1).coerceAtLeast(0) * RobotConstants.STEP_DELAY_MS) / 1000
     
     if (!updateTaskIfPresent(task.id) { 
@@ -149,7 +127,6 @@ constructor(
         ) 
     }) return
     
-    // Simulate dead time travel (if any)
     for (index in 0 until servicePath.size) {
         val remainingDeadTime = ((servicePath.size - 1 - index).coerceAtLeast(0) * RobotConstants.STEP_DELAY_MS) / 1000
         if (!updateTaskIfPresent(task.id) { it.copy(currentPathIndex = index, estimatedArrivalSeconds = remainingDeadTime) }) return
@@ -161,12 +138,11 @@ constructor(
         delay(RobotConstants.STEP_DELAY_MS)
     }
 
-    // Now start the actual delivery
     if (!updateTaskIfPresent(task.id) { 
         it.copy(
             status = TaskStatus.IN_TRANSIT, 
             currentPathIndex = servicePath.size, 
-            estimatedArrivalSeconds = 0 // Hide ETA during delivery
+            estimatedArrivalSeconds = 0
         ) 
     }) return
 
@@ -182,16 +158,14 @@ constructor(
     }
 
     val finalTask = tasks.value.firstOrNull { it.id == task.id } ?: return
-    if (finalTask.status == TaskStatus.IN_TRANSIT) {
-        if (finalTask.type == TaskType.PICKUP) {
-            robotState.value = robotState.value.copy(
-                inventory = robotState.value.inventory + finalTask.packageName
-            )
+    if (finalTask.status == TaskStatus.IN_TRANSIT && finalTask.packageName.isNotBlank()) {
+        val currentInventory = robotState.value.inventory
+        val updatedInventory = if (currentInventory.contains(finalTask.packageName)) {
+            currentInventory - finalTask.packageName
         } else {
-            robotState.value = robotState.value.copy(
-                inventory = robotState.value.inventory - finalTask.packageName
-            )
+            currentInventory + finalTask.packageName
         }
+        robotState.value = robotState.value.copy(inventory = updatedInventory)
     }
     
     updateTaskIfPresent(task.id) { it.copy(status = TaskStatus.DELIVERED, errorMessage = null, completedAt = System.currentTimeMillis()) }
@@ -221,7 +195,7 @@ constructor(
 
 private fun List<DeliveryTask>.replace(task: DeliveryTask): List<DeliveryTask> = map { if (it.id == task.id) task else it }
 
-private fun List<DeliveryTask>.nextQueuedTask(robotPos: GridPosition): DeliveryTask? {
+private fun List<DeliveryTask>.nextQueuedTask(robotPos: GridPosition, pathfinder: AStarPathfinder): DeliveryTask? {
     val queued = filter { it.status == TaskStatus.QUEUED }
     if (queued.isEmpty()) return null
     
@@ -230,9 +204,9 @@ private fun List<DeliveryTask>.nextQueuedTask(robotPos: GridPosition): DeliveryT
         return highPriority.minByOrNull { it.createdAt }
     }
     
-    // NORMAL priority: closest start point
+    // NORMAL priority: closest start point according to A*
     return queued.minByOrNull { task ->
-        kotlin.math.abs(task.origin.x - robotPos.x) + kotlin.math.abs(task.origin.y - robotPos.y)
+        pathfinder.findPath(robotPos, task.origin)?.size ?: Int.MAX_VALUE
     }
 }
 

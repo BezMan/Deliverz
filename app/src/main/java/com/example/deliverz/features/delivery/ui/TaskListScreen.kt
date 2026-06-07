@@ -56,7 +56,6 @@ import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.RobotState
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
-import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.theme.DeliverzTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -74,7 +73,6 @@ fun TaskListScreen(
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val robotState by viewModel.robotState.collectAsStateWithLifecycle()
   val etaCountdowns by viewModel.etaCountdowns.collectAsStateWithLifecycle()
-  val availableInventory by viewModel.availableForDropOff.collectAsStateWithLifecycle()
   
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
@@ -166,11 +164,11 @@ fun TaskListScreen(
   if (showCreateSheet) {
     CreateTaskBottomSheet(
       onDismiss = { showCreateSheet = false },
-      onSubmit = { priority, type, name, origin, destination ->
-        viewModel.createTask(priority, type, name, origin, destination)
+      onSubmit = { priority, name, origin, destination ->
+        viewModel.createTask(priority, name, origin, destination)
       },
       locations = viewModel.mockLocations,
-      availableInventory = availableInventory,
+      availableInventory = emptyList(), // Not used anymore
       sheetState = sheetState
     )
   }
@@ -351,7 +349,7 @@ private fun TaskCard(
       }
 
       Text(
-        text = "${task.type.name}: ${task.packageName}",
+        text = task.packageName,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold
       )
@@ -563,7 +561,6 @@ private fun sampleTask(
     id = id,
     createdAt = System.currentTimeMillis(),
     priority = priority,
-    type = TaskType.PICKUP,
     packageName = "Meds A",
     origin = GridPosition(10, 15, "Pharmacy"),
     destination = GridPosition(60, 70, "ICU"),

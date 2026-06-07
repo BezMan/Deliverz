@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -20,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,14 +33,13 @@ import com.example.deliverz.core.pathfinding.AStarPathfinder
 import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.core.util.RobotConstants
 import com.example.deliverz.features.delivery.domain.model.Priority
-import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.core.pathfinding.hasSameCoordinatesAs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateTaskBottomSheet(
   onDismiss: () -> Unit,
-  onSubmit: (Priority, TaskType, String, GridPosition, GridPosition) -> Unit,
+  onSubmit: (Priority, String, GridPosition, GridPosition) -> Unit,
   locations: List<GridPosition>,
   availableInventory: List<String>,
   sheetState: SheetState,
@@ -48,15 +47,14 @@ fun CreateTaskBottomSheet(
   pathfinder: AStarPathfinder = AStarPathfinder(),
 ) {
   var selectedPriority by remember { mutableStateOf(Priority.NORMAL) }
-  var selectedType by remember { mutableStateOf(TaskType.PICKUP) }
   var packageName by remember { mutableStateOf("") }
   var selectedOrigin by remember { mutableStateOf(locations.firstOrNull()) }
   var selectedDestination by remember { mutableStateOf(locations.getOrNull(1) ?: locations.firstOrNull()) }
 
-  val isInvalid = remember(selectedOrigin, selectedDestination, packageName, selectedType) {
+  val isInvalid = remember(selectedOrigin, selectedDestination) {
     val origin = selectedOrigin
     val destination = selectedDestination
-    origin == null || destination == null || origin.hasSameCoordinatesAs(destination) || packageName.isBlank()
+    origin == null || destination == null || origin.hasSameCoordinatesAs(destination)
   }
 
   val etaPreview = remember(selectedOrigin, selectedDestination) {
@@ -89,30 +87,13 @@ fun CreateTaskBottomSheet(
       )
       Spacer(modifier = Modifier.height(24.dp))
 
-      TaskTypeSelector(
-        selected = selectedType,
-        onSelected = { 
-            selectedType = it 
-            if (it == TaskType.DROP_OFF) packageName = "" // Reset to force dropdown selection
-        }
+      OutlinedTextField(
+          value = packageName,
+          onValueChange = { packageName = it },
+          label = { Text("Package Name (Optional)") },
+          placeholder = { Text("Leave blank for movement only") },
+          modifier = Modifier.fillMaxWidth()
       )
-
-      Spacer(modifier = Modifier.height(16.dp))
-
-      if (selectedType == TaskType.PICKUP) {
-          OutlinedTextField(
-              value = packageName,
-              onValueChange = { packageName = it },
-              label = { Text("Package Name") },
-              modifier = Modifier.fillMaxWidth()
-          )
-      } else {
-          PackageDropdown(
-              selected = packageName,
-              onSelected = { packageName = it },
-              inventory = availableInventory
-          )
-      }
 
       Spacer(modifier = Modifier.height(16.dp))
 
@@ -142,9 +123,8 @@ fun CreateTaskBottomSheet(
       Spacer(modifier = Modifier.height(24.dp))
 
       if (isInvalid) {
-        val errorText = if (packageName.isBlank()) "Package name required" else stringResource(R.string.error_same_location)
         Text(
-          text = errorText,
+          text = stringResource(R.string.error_same_location),
           color = MaterialTheme.colorScheme.error,
           style = MaterialTheme.typography.bodySmall
         )
@@ -173,76 +153,13 @@ fun CreateTaskBottomSheet(
             val origin = selectedOrigin
             val destination = selectedDestination
             if (origin != null && destination != null) {
-              onSubmit(selectedPriority, selectedType, packageName, origin, destination)
+              onSubmit(selectedPriority, packageName, origin, destination)
             }
           },
           enabled = !isInvalid
         ) {
           Text(stringResource(R.string.action_create))
         }
-      }
-    }
-  }
-}
-
-@Composable
-private fun TaskTypeSelector(
-  selected: TaskType,
-  onSelected: (TaskType) -> Unit,
-) {
-  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    TaskType.entries.forEach { type ->
-      androidx.compose.material3.FilterChip(
-        selected = selected == type,
-        onClick = { onSelected(type) },
-        label = { Text(type.name) }
-      )
-    }
-  }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PackageDropdown(
-  selected: String,
-  onSelected: (String) -> Unit,
-  inventory: List<String>,
-) {
-  var expanded by remember { mutableStateOf(false) }
-
-  ExposedDropdownMenuBox(
-    expanded = expanded,
-    onExpandedChange = { expanded = it },
-    modifier = Modifier.fillMaxWidth()
-  ) {
-    OutlinedTextField(
-      value = selected,
-      onValueChange = {},
-      readOnly = true,
-      label = { Text("Select Package from Inventory") },
-      trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-      colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-      modifier = Modifier
-        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-        .fillMaxWidth()
-    )
-
-    ExposedDropdownMenu(
-      expanded = expanded,
-      onDismissRequest = { expanded = false }
-    ) {
-      if (inventory.isEmpty()) {
-          DropdownMenuItem(text = { Text("No items available") }, onClick = {})
-      }
-      inventory.forEach { name ->
-        DropdownMenuItem(
-          text = { Text(name) },
-          onClick = {
-            onSelected(name)
-            expanded = false
-          },
-          contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
-        )
       }
     }
   }
