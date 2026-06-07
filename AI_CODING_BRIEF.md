@@ -3,7 +3,7 @@
 Use this brief when generating the Android app implementation.
 
 ## Context
-Build a simplified Android hospital robot delivery dispatcher app for an interview assignment. The goal is to demonstrate architecture, state management, algorithmic pathfinding (A*), and inventory management.
+Build a simplified Android hospital robot delivery dispatcher app. The goal is to demonstrate architecture, state management, algorithmic pathfinding (A*), and inventory management.
 
 ## Stack
 - Kotlin, Coroutines, Flow

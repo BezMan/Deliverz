@@ -9,6 +9,7 @@ data class DeliveryTask(
   val createdAt: Long,
   val completedAt: Long? = null,
   val priority: Priority,
+  val type: TaskType,
   val packageName: String,
   val origin: GridPosition,
   val destination: GridPosition,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -19,7 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,41 +34,59 @@ import com.example.deliverz.core.pathfinding.AStarPathfinder
 import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.core.util.RobotConstants
 import com.example.deliverz.features.delivery.domain.model.Priority
+import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.core.pathfinding.hasSameCoordinatesAs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateTaskBottomSheet(
   onDismiss: () -> Unit,
-  onSubmit: (Priority, String, GridPosition, GridPosition) -> Unit,
+  onSubmit: (Priority, TaskType, String, GridPosition, GridPosition) -> Unit,
   locations: List<GridPosition>,
-  availableInventory: List<String>,
+  packageOptions: List<String>,
+  inventory: List<String>,
+  robotPosition: GridPosition,
   sheetState: SheetState,
   modifier: Modifier = Modifier,
   pathfinder: AStarPathfinder = AStarPathfinder(),
 ) {
+  var selectedType by remember { mutableStateOf(TaskType.DELIVERY) }
   var selectedPriority by remember { mutableStateOf(Priority.NORMAL) }
-  var packageName by remember { mutableStateOf("") }
-  var selectedOrigin by remember { mutableStateOf(locations.firstOrNull()) }
-  var selectedDestination by remember { mutableStateOf(locations.getOrNull(1) ?: locations.firstOrNull()) }
+  var selectedPackage by remember { mutableStateOf("") }
+  
+  var selectedOrigin by remember { mutableStateOf(locations.getOrNull(1)) }
+  var selectedDestination by remember { mutableStateOf(locations.getOrNull(2)) }
 
-  val isInvalid = remember(selectedOrigin, selectedDestination) {
-    val origin = selectedOrigin
-    val destination = selectedDestination
-    origin == null || destination == null || origin.hasSameCoordinatesAs(destination)
+  // Effective logic for calculations
+  val effectiveOrigin = when (selectedType) {
+      TaskType.DROP_OFF -> robotPosition
+      else -> selectedOrigin
+  }
+  val effectiveDestination = when (selectedType) {
+      TaskType.PICKUP -> selectedOrigin // For Pickup Only, we move to the selected origin and stop
+      else -> selectedDestination
   }
 
-  val etaPreview = remember(selectedOrigin, selectedDestination) {
-    val origin = selectedOrigin
-    val destination = selectedDestination
-    if (origin != null && destination != null && !origin.hasSameCoordinatesAs(destination)) {
-      val path = pathfinder.findPath(origin, destination)
+  val isInvalid = remember(effectiveOrigin, effectiveDestination, selectedType, selectedPackage) {
+    selectedPackage.isEmpty() || if (selectedType == TaskType.DROP_OFF) {
+        effectiveDestination == null || !inventory.contains(selectedPackage)
+    } else if (selectedType == TaskType.PICKUP) {
+        effectiveOrigin == null
+    } else {
+        effectiveOrigin == null || effectiveDestination == null || effectiveOrigin.hasSameCoordinatesAs(effectiveDestination)
+    }
+  }
+
+  val etaPreview = remember(effectiveOrigin, effectiveDestination, selectedType) {
+    val start = if (selectedType == TaskType.DROP_OFF) robotPosition else effectiveOrigin
+    val end = if (selectedType == TaskType.PICKUP) effectiveOrigin else effectiveDestination
+    
+    if (start != null && end != null && !start.hasSameCoordinatesAs(end)) {
+      val path = pathfinder.findPath(start, end)
       if (path != null) {
           ((path.size - 1).coerceAtLeast(0) * RobotConstants.STEP_DELAY_MS).formatEtaMillis()
       } else null
-    } else {
-      null
-    }
+    } else null
   }
 
   ModalBottomSheet(
@@ -85,35 +104,53 @@ fun CreateTaskBottomSheet(
         text = stringResource(R.string.create_task_title),
         style = MaterialTheme.typography.headlineSmall
       )
-      Spacer(modifier = Modifier.height(24.dp))
+      Spacer(modifier = Modifier.height(16.dp))
 
-      OutlinedTextField(
-          value = packageName,
-          onValueChange = { packageName = it },
-          label = { Text("Package Name (Optional)") },
-          placeholder = { Text("Leave blank for movement only") },
-          modifier = Modifier.fillMaxWidth()
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          TaskType.entries.forEach { type ->
+              val isEnabled = type != TaskType.DROP_OFF || inventory.isNotEmpty()
+              FilterChip(
+                  selected = selectedType == type,
+                  onClick = { 
+                      selectedType = type 
+                      selectedPackage = "" // Force selection after type change
+                  },
+                  label = { Text(type.name.replace("_", " ").lowercase().capitalize()) },
+                  enabled = isEnabled
+              )
+          }
+      }
+
+      Spacer(modifier = Modifier.height(16.dp))
+
+      PackageDropdown(
+          selected = selectedPackage,
+          onSelected = { selectedPackage = it },
+          options = if (selectedType == TaskType.DROP_OFF) inventory else packageOptions,
+          label = if (selectedType == TaskType.DROP_OFF) "Select Item from Cargo" else "Package Type"
       )
 
       Spacer(modifier = Modifier.height(16.dp))
 
-      LocationDropdown(
-        label = stringResource(R.string.label_origin),
-        selected = selectedOrigin,
-        onSelected = { selectedOrigin = it },
-        locations = locations
-      )
+      if (selectedType != TaskType.DROP_OFF) {
+          LocationDropdown(
+            label = if (selectedType == TaskType.PICKUP) "Pick up location" else "Pick up from",
+            selected = selectedOrigin,
+            onSelected = { selectedOrigin = it },
+            locations = locations
+          )
+          Spacer(modifier = Modifier.height(16.dp))
+      }
 
-      Spacer(modifier = Modifier.height(16.dp))
-
-      LocationDropdown(
-        label = stringResource(R.string.label_destination),
-        selected = selectedDestination,
-        onSelected = { selectedDestination = it },
-        locations = locations
-      )
-
-      Spacer(modifier = Modifier.height(16.dp))
+      if (selectedType != TaskType.PICKUP) {
+          LocationDropdown(
+            label = "Deliver to",
+            selected = selectedDestination,
+            onSelected = { selectedDestination = it },
+            locations = locations
+          )
+          Spacer(modifier = Modifier.height(16.dp))
+      }
 
       PrioritySelector(
         selected = selectedPriority,
@@ -123,8 +160,14 @@ fun CreateTaskBottomSheet(
       Spacer(modifier = Modifier.height(24.dp))
 
       if (isInvalid) {
+        val errorText = when {
+            selectedPackage.isEmpty() -> "Please select a package type"
+            selectedType == TaskType.DROP_OFF && inventory.isEmpty() -> "No items in cargo to drop off"
+            effectiveOrigin?.hasSameCoordinatesAs(effectiveDestination ?: GridPosition(0,0)) == true -> "Origin and destination must differ"
+            else -> "Please complete all selections"
+        }
         Text(
-          text = stringResource(R.string.error_same_location),
+          text = errorText,
           color = MaterialTheme.colorScheme.error,
           style = MaterialTheme.typography.bodySmall
         )
@@ -150,11 +193,9 @@ fun CreateTaskBottomSheet(
         Spacer(modifier = Modifier.width(8.dp))
         Button(
           onClick = {
-            val origin = selectedOrigin
-            val destination = selectedDestination
-            if (origin != null && destination != null) {
-              onSubmit(selectedPriority, packageName, origin, destination)
-            }
+            val finalOrigin = effectiveOrigin ?: GridPosition(0,0)
+            val finalDest = effectiveDestination ?: GridPosition(0,0)
+            onSubmit(selectedPriority, selectedType, selectedPackage, finalOrigin, finalDest)
           },
           enabled = !isInvalid
         ) {
@@ -167,11 +208,56 @@ fun CreateTaskBottomSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun PackageDropdown(
+  selected: String,
+  onSelected: (String) -> Unit,
+  options: List<String>,
+  label: String
+) {
+  var expanded by remember { mutableStateOf(false) }
+
+  ExposedDropdownMenuBox(
+    expanded = expanded,
+    onExpandedChange = { expanded = it },
+    modifier = Modifier.fillMaxWidth()
+  ) {
+    OutlinedTextField(
+      value = selected,
+      onValueChange = {},
+      readOnly = true,
+      label = { Text(label) },
+      trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+      colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+      modifier = Modifier
+        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
+        .fillMaxWidth()
+    )
+
+    ExposedDropdownMenu(
+      expanded = expanded,
+      onDismissRequest = { expanded = false }
+    ) {
+      options.forEach { option ->
+        DropdownMenuItem(
+          text = { Text(option) },
+          onClick = {
+            onSelected(option)
+            expanded = false
+          },
+          contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+        )
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun LocationDropdown(
   label: String,
   selected: GridPosition?,
   onSelected: (GridPosition) -> Unit,
-  locations: List<GridPosition>,
+  locations: List<GridPosition>
 ) {
   var expanded by remember { mutableStateOf(false) }
 
@@ -220,7 +306,7 @@ private fun PrioritySelector(
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Priority.entries.forEach { priority ->
         val isSelected = selected == priority
-        androidx.compose.material3.FilterChip(
+        FilterChip(
           selected = isSelected,
           onClick = { onSelected(priority) },
           label = { Text(priority.name) }
@@ -236,3 +322,5 @@ private fun Long.formatEtaMillis(): String {
   val seconds = totalSeconds % 60
   return "%02d:%02d".format(minutes, seconds)
 }
+
+private fun String.capitalize(): String = this.replaceFirstChar { it.uppercase() }

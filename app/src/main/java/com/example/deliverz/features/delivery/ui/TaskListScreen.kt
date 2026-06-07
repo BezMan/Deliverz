@@ -43,6 +43,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +58,7 @@ import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.RobotState
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
+import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.theme.DeliverzTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -75,7 +78,7 @@ fun TaskListScreen(
   val etaCountdowns by viewModel.etaCountdowns.collectAsStateWithLifecycle()
   
   val snackbarHostState = remember { SnackbarHostState() }
-  val scope = rememberCoroutineScope()
+  val context = LocalContext.current
 
   var showCreateSheet by remember { mutableStateOf(false) }
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -86,7 +89,8 @@ fun TaskListScreen(
     viewModel.events.collect { event ->
       when (event) {
         is UiEvent.ShowSnackbar -> {
-          scope.launch { snackbarHostState.showSnackbar(event.message) }
+          // Use standard Toast for visibility over BottomSheet
+          android.widget.Toast.makeText(context, event.message, android.widget.Toast.LENGTH_LONG).show()
         }
         is UiEvent.TaskCreated -> {
           showCreateSheet = false
@@ -114,7 +118,28 @@ fun TaskListScreen(
     Column(modifier = Modifier.fillMaxSize().padding(padding)) {
         Surface(tonalElevation = 4.dp) {
             Column(modifier = Modifier.padding(16.dp)) {
-                // 1. Robot Dashboard Texts
+                // 1. Map View with Border
+                val activeTask = (uiState as? DeliveryUiState.Success)?.tasks?.firstOrNull { it.status == TaskStatus.IN_TRANSIT || it.status == TaskStatus.DISPATCHED }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .border(1.dp, Purple, MaterialTheme.shapes.small)
+                        .clip(MaterialTheme.shapes.small)
+                ) {
+                    RobotMapView(
+                        robotPosition = robotState.currentPosition,
+                        activeTask = activeTask,
+                        locations = viewModel.mockLocations,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // 2. Robot Dashboard BELOW the map
                 Text("Robot Dashboard", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Pos: (${robotState.currentPosition.x}, ${robotState.currentPosition.y}) | Steps: ${robotState.totalStepsTaken}", 
@@ -125,25 +150,6 @@ fun TaskListScreen(
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(top = 4.dp)
                 )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // 2. Map View - Square with Purple Border
-                val activeTask = (uiState as? DeliveryUiState.Success)?.tasks?.firstOrNull { it.status == TaskStatus.IN_TRANSIT || it.status == TaskStatus.DISPATCHED }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .border(1.dp, Purple, MaterialTheme.shapes.small)
-                        .padding(1.dp) // So border is not covered
-                ) {
-                    RobotMapView(
-                        robotPosition = robotState.currentPosition,
-                        activeTask = activeTask,
-                        locations = viewModel.mockLocations,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
             }
         }
 
@@ -164,11 +170,13 @@ fun TaskListScreen(
   if (showCreateSheet) {
     CreateTaskBottomSheet(
       onDismiss = { showCreateSheet = false },
-      onSubmit = { priority, name, origin, destination ->
-        viewModel.createTask(priority, name, origin, destination)
+      onSubmit = { priority, type, name, origin, destination ->
+        viewModel.createTask(priority, type, name, origin, destination)
       },
       locations = viewModel.mockLocations,
-      availableInventory = emptyList(), // Not used anymore
+      packageOptions = viewModel.availablePackageTypes,
+      inventory = robotState.inventory,
+      robotPosition = robotState.currentPosition,
       sheetState = sheetState
     )
   }
@@ -349,7 +357,7 @@ private fun TaskCard(
       }
 
       Text(
-        text = task.packageName,
+        text = if (task.packageName.isNotBlank()) task.packageName else "Movement Only",
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold
       )
@@ -561,6 +569,7 @@ private fun sampleTask(
     id = id,
     createdAt = System.currentTimeMillis(),
     priority = priority,
+    type = TaskType.DELIVERY,
     packageName = "Meds A",
     origin = GridPosition(10, 15, "Pharmacy"),
     destination = GridPosition(60, 70, "ICU"),

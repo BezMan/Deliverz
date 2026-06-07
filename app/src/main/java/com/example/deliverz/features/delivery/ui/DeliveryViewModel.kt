@@ -10,6 +10,7 @@ import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.RobotState
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
+import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import com.example.deliverz.features.delivery.domain.result.DomainError
 import com.example.deliverz.features.delivery.domain.usecase.CreateDeliveryTaskUseCase
@@ -56,6 +57,8 @@ constructor(
     .stateIn(scope, SharingStarted.WhileSubscribed(5000), RobotState(GridPosition(1,1), emptyList()))
 
   val mockLocations: List<GridPosition> = repository.getMockLocations()
+  
+  val availablePackageTypes = com.example.deliverz.features.delivery.domain.model.PackageType.options
 
   private val eventsChannel = Channel<UiEvent>(Channel.BUFFERED)
   val events = eventsChannel.receiveAsFlow()
@@ -78,9 +81,9 @@ constructor(
     }
   }
 
-  fun createTask(priority: Priority, packageName: String, origin: GridPosition, destination: GridPosition) {
+  fun createTask(priority: Priority, type: TaskType, packageName: String, origin: GridPosition, destination: GridPosition) {
     scope.launch {
-      when (val result = withContext(ioDispatcher) { createTaskUseCase.execute(priority, packageName, origin, destination) }) {
+      when (val result = withContext(ioDispatcher) { createTaskUseCase.execute(priority, type, packageName, origin, destination) }) {
         is DeliveryResult.Success -> eventsChannel.send(UiEvent.TaskCreated(result.data.id))
         is DeliveryResult.Error -> eventsChannel.send(UiEvent.ShowSnackbar(result.error.message()))
       }
