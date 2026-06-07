@@ -13,14 +13,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * Lightweight repository for Unit Testing.
+ * A lightweight, synchronous implementation of [DeliveryRepository] for Unit Testing.
  *
- * This version is called "Test" because it omits the complex real-time simulation loops
- * found in the production repository. It provides extra "hooks" like [addTask] to
- * allow tests to instantly put the app into a specific state (e.g., testing list sorting
- * or priority logic) without waiting for robot travel.
+ * This "InMemory" version is used to verify business logic and ViewModel states without
+ * the real-time delays of the physical simulation. It includes helper methods like [addTask]
+ * to instantly put the repository into a specific state.
  */
-class TestDeliveryRepository(
+class InMemoryDeliveryRepository(
     private val pathfinder: AStarPathfinder = AStarPathfinder()
 ) : DeliveryRepository {
   private val tasks = MutableStateFlow<List<DeliveryTask>>(emptyList())
@@ -81,7 +80,7 @@ class TestDeliveryRepository(
   override fun getMockLocations(): List<GridPosition> = listOf(pharmacy, icu)
 
   /**
-   * Helper for tests to inject a task in a specific state.
+   * Test-only helper to inject a task in a specific state.
    */
   fun addTask(
     status: TaskStatus,
