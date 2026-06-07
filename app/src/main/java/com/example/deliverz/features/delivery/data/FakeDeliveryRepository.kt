@@ -27,8 +27,8 @@ import kotlinx.coroutines.launch
 class FakeDeliveryRepository
 @Inject
 constructor(
-  @ApplicationScope private val applicationScope: CoroutineScope,
-  private val pathfinder: AStarPathfinder,
+    @param:ApplicationScope private val applicationScope: CoroutineScope,
+    private val pathfinder: AStarPathfinder,
 ) : DeliveryRepository {
   private val tasks = MutableStateFlow<List<DeliveryTask>>(emptyList())
   private val robotState = MutableStateFlow(RobotState(GridPosition(1, 1, "Home Base"), emptyList()))

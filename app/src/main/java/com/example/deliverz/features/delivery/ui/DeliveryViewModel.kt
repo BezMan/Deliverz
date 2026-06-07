@@ -35,12 +35,12 @@ import kotlinx.coroutines.withContext
 class DeliveryViewModel
 @Inject
 constructor(
-  private val createTaskUseCase: CreateDeliveryTaskUseCase,
-  private val updateTaskPriorityUseCase: UpdateTaskPriorityUseCase,
-  private val retryDeliveryTaskUseCase: RetryDeliveryTaskUseCase,
-  private val repository: DeliveryRepository,
-  @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-  @TestScope private val externalScope: kotlinx.coroutines.CoroutineScope? = null,
+    private val createTaskUseCase: CreateDeliveryTaskUseCase,
+    private val updateTaskPriorityUseCase: UpdateTaskPriorityUseCase,
+    private val retryDeliveryTaskUseCase: RetryDeliveryTaskUseCase,
+    private val repository: DeliveryRepository,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    @param:TestScope private val externalScope: kotlinx.coroutines.CoroutineScope? = null,
 ) : ViewModel() {
   private val scope = externalScope ?: viewModelScope
 
