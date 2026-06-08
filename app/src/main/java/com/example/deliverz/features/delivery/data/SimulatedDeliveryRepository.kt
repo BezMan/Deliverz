@@ -29,6 +29,9 @@ import kotlinx.coroutines.launch
  * This repository is called "Simulated" because it performs real-time physics simulation
  * (moving the robot tile-by-tile) and handles the autonomous mission dispatching logic
  * using coroutines. It serves as the single source of truth for robot telemetry and task history.
+ *
+ * @property applicationScope The [CoroutineScope] used for background simulation tasks.
+ * @property pathfinder The [AStarPathfinder] used for calculating optimal routes between grid positions.
  */
 @Singleton
 class SimulatedDeliveryRepository
@@ -37,8 +40,13 @@ constructor(
     @param:ApplicationScope private val applicationScope: CoroutineScope,
     private val pathfinder: AStarPathfinder,
 ) : DeliveryRepository {
+  /** The current list of all known delivery tasks, including queued, active, and completed. */
   private val tasks = MutableStateFlow<List<DeliveryTask>>(emptyList())
+  
+  /** Real-time telemetry of the robot, including position, inventory, and total distance traveled. */
   private val robotState = MutableStateFlow(RobotState(GridPosition(1, 1, "Home Base"), emptyList(), 0))
+  
+  /** The job responsible for the background queue processing loop. */
   private var queueJob: Job? = null
 
   override suspend fun createTask(
@@ -103,11 +111,19 @@ constructor(
 
   override fun getMockLocations(): List<GridPosition> = mockLocations
 
+  /**
+   * Starts or resumes the background queue processor if it's not already running.
+   */
   private fun ensureQueueProcessor() {
     if (queueJob?.isActive == true) return
     processQueue()
   }
 
+  /**
+   * Main simulation loop that continuously monitors for new queued tasks.
+   * If an active task is already running, it waits. Otherwise, it polls the
+   * next best task to execute based on priority and distance.
+   */
   private fun processQueue() {
     applicationScope.launch {
       while (true) {
@@ -119,12 +135,25 @@ constructor(
               continue
           }
         }
+        // Poll for the next eligible task; if the queue is empty, wait before checking again
         val nextTask = tasks.value.nextQueuedTask(robotState.value.currentPosition, pathfinder) ?: run { delay(RobotConstants.IDLE_DELAY_MS); continue }
         runTask(nextTask)
       }
     }.also { queueJob = it }
   }
 
+  /**
+   * Executes a specific delivery task by simulating movement through the grid.
+   *
+   * The execution happens in two phases:
+   * 1. **Service Path**: Moving from the current robot position to the task's origin (pickup).
+   * 2. **Delivery Path**: Moving from the origin to the task's destination (drop-off).
+   *
+   * This function also handles inventory changes (picking up/dropping off packages)
+   * and batching of drop-off tasks at the final destination.
+   *
+   * @param task The [DeliveryTask] to execute.
+   */
   private suspend fun runTask(task: DeliveryTask) {
     val currentPos = robotState.value.currentPosition
     
@@ -186,6 +215,10 @@ constructor(
     }
   }
 
+  /**
+   * Completes a task at the current location and updates the robot's inventory
+   * if the task involved dropping off a package.
+   */
   private fun completeTaskAtCurrentLocation(taskId: String) {
     val task = tasks.value.firstOrNull { it.id == taskId } ?: return
     
@@ -224,6 +257,16 @@ constructor(
 
 private fun List<DeliveryTask>.replace(task: DeliveryTask): List<DeliveryTask> = map { if (it.id == task.id) task else it }
 
+  /**
+   * Selects the next task to be processed from the queue based on the following heuristic:
+   * 1. **Priority**: High priority tasks are always selected first (FIFO within priority).
+   * 2. **Locality**: If there's a [TaskType.DROP_OFF] task for the robot's current location, it's prioritized.
+   * 3. **Proximity**: Otherwise, the task with the shortest path from the current position is chosen.
+   *
+   * @param robotPos The current [GridPosition] of the robot.
+   * @param pathfinder The [AStarPathfinder] used to calculate distances.
+   * @return The next [DeliveryTask] to process, or null if no eligible tasks exist.
+   */
 private fun List<DeliveryTask>.nextQueuedTask(robotPos: GridPosition, pathfinder: AStarPathfinder): DeliveryTask? {
     val queued = filter { it.status == TaskStatus.QUEUED }
     if (queued.isEmpty()) return null
