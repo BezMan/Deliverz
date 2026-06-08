@@ -21,7 +21,7 @@ class CreateDeliveryTaskUseCaseTest {
 
   @Test
   fun validInput_createsTaskWithQueuedStatus() = runTest {
-    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu)
+    val result = useCase(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu)
 
     assertTrue("Result should be Success but was $result", result is DeliveryResult.Success)
     val task = (result as DeliveryResult.Success).data
@@ -30,7 +30,7 @@ class CreateDeliveryTaskUseCaseTest {
 
   @Test
   fun validInput_taskHasGeneratedId_notEmpty() = runTest {
-    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu)
+    val result = useCase(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu)
 
     assertTrue("Result should be Success but was $result", result is DeliveryResult.Success)
     val task = (result as DeliveryResult.Success).data
@@ -41,7 +41,7 @@ class CreateDeliveryTaskUseCaseTest {
   fun sameOriginAndDestination_deliveryType_returnsError() = runTest {
     val sameCoordinates = pharmacy.copy(label = "Same spot")
 
-    val result = useCase.execute(Priority.HIGH, TaskType.DELIVERY, "Medication", pharmacy, sameCoordinates)
+    val result = useCase(Priority.HIGH, TaskType.DELIVERY, "Medication", pharmacy, sameCoordinates)
 
     assertTrue("Result should be Error but was $result", result is DeliveryResult.Error)
     val error = (result as DeliveryResult.Error).error
@@ -51,7 +51,7 @@ class CreateDeliveryTaskUseCaseTest {
 
   @Test
   fun validInput_estimatedArrivalIsCalculated() = runTest {
-    val result = useCase.execute(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu)
+    val result = useCase(Priority.HIGH, TaskType.PICKUP, "Medication", pharmacy, icu)
 
     assertTrue("Result should be Success but was $result", result is DeliveryResult.Success)
     val task = (result as DeliveryResult.Success).data

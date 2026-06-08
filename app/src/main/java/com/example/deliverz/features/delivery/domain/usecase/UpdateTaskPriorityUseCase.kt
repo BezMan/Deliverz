@@ -13,7 +13,7 @@ class UpdateTaskPriorityUseCase
 constructor(
   private val repository: DeliveryRepository,
 ) {
-  suspend fun execute(
+  suspend operator fun invoke(
     taskId: String,
     newPriority: Priority,
   ): DeliveryResult<Unit> {

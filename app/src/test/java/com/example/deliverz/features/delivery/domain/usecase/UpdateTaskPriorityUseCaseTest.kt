@@ -16,7 +16,7 @@ class UpdateTaskPriorityUseCaseTest {
   fun queuedTask_updatesPrioritySuccessfully() = runTest {
     val task = repository.addTask(status = TaskStatus.QUEUED, priority = Priority.NORMAL)
 
-    val result = useCase.execute(task.id, Priority.HIGH)
+    val result = useCase(task.id, Priority.HIGH)
 
     assertTrue(result is DeliveryResult.Success)
     assertEquals(Priority.HIGH, repository.getFirstTask(task.id).priority)
@@ -26,7 +26,7 @@ class UpdateTaskPriorityUseCaseTest {
   fun inTransitTask_returnsError() = runTest {
     val task = repository.addTask(status = TaskStatus.IN_TRANSIT)
 
-    val result = useCase.execute(task.id, Priority.HIGH)
+    val result = useCase(task.id, Priority.HIGH)
 
     assertTrue(result is DeliveryResult.Error)
   }

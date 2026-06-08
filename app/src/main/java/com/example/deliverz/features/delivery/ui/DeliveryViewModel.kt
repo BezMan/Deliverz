@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.deliverz.core.di.IoDispatcher
 import com.example.deliverz.core.di.TestScope
-import com.example.deliverz.features.delivery.domain.DeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.DeliveryTask
 import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
@@ -13,7 +12,11 @@ import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import com.example.deliverz.features.delivery.domain.result.DomainError
+import com.example.deliverz.features.delivery.domain.usecase.CancelTaskUseCase
 import com.example.deliverz.features.delivery.domain.usecase.CreateDeliveryTaskUseCase
+import com.example.deliverz.features.delivery.domain.usecase.GetLocationsUseCase
+import com.example.deliverz.features.delivery.domain.usecase.ObserveRobotStateUseCase
+import com.example.deliverz.features.delivery.domain.usecase.ObserveTasksUseCase
 import com.example.deliverz.features.delivery.domain.usecase.UpdateTaskPriorityUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -36,14 +39,17 @@ class DeliveryViewModel
 constructor(
     private val createTaskUseCase: CreateDeliveryTaskUseCase,
     private val updateTaskPriorityUseCase: UpdateTaskPriorityUseCase,
-    private val repository: DeliveryRepository,
+    private val cancelTaskUseCase: CancelTaskUseCase,
+    private val observeTasksUseCase: ObserveTasksUseCase,
+    private val observeRobotStateUseCase: ObserveRobotStateUseCase,
+    private val getLocationsUseCase: GetLocationsUseCase,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @param:TestScope private val externalScope: kotlinx.coroutines.CoroutineScope? = null,
 ) : ViewModel() {
   private val scope = externalScope ?: viewModelScope
 
   val uiState: StateFlow<DeliveryUiState> =
-    repository.observeAllTasks()
+    observeTasksUseCase()
       .map { DeliveryUiState.Success(it) as DeliveryUiState }
       .catch { emit(DeliveryUiState.Error(it.message ?: "Unable to load delivery tasks")) }
       .stateIn(scope, SharingStarted.WhileSubscribed(5000), DeliveryUiState.Loading)
@@ -51,10 +57,10 @@ constructor(
   private val mutableEtaCountdowns = MutableStateFlow<Map<String, Long>>(emptyMap())
   val etaCountdowns: StateFlow<Map<String, Long>> = mutableEtaCountdowns
 
-  val robotState: StateFlow<RobotState> = repository.observeRobotState()
+  val robotState: StateFlow<RobotState> = observeRobotStateUseCase()
     .stateIn(scope, SharingStarted.WhileSubscribed(5000), RobotState(GridPosition(1,1), emptyList()))
 
-  val mockLocations: List<GridPosition> = repository.getMockLocations()
+  val mockLocations: List<GridPosition> = getLocationsUseCase()
   
   val availablePackageTypes = com.example.deliverz.features.delivery.domain.model.PackageType.options
 
@@ -66,7 +72,7 @@ constructor(
 
   init {
     scope.launch {
-      repository.observeAllTasks().collect { tasks ->
+      observeTasksUseCase().collect { tasks ->
         latestTasks = tasks
         tasks.forEach { task ->
           if ((task.status == TaskStatus.DISPATCHED || task.status == TaskStatus.IN_TRANSIT) && countdownJobs[task.id] == null) {
@@ -81,7 +87,7 @@ constructor(
 
   fun createTask(priority: Priority, type: TaskType, packageName: String, origin: GridPosition, destination: GridPosition) {
     scope.launch {
-      when (val result = withContext(ioDispatcher) { createTaskUseCase.execute(priority, type, packageName, origin, destination) }) {
+      when (val result = withContext(ioDispatcher) { createTaskUseCase(priority, type, packageName, origin, destination) }) {
         is DeliveryResult.Success -> eventsChannel.send(UiEvent.TaskCreated(result.data.id))
         is DeliveryResult.Error -> eventsChannel.send(UiEvent.ShowSnackbar(result.error.message()))
       }
@@ -90,7 +96,7 @@ constructor(
 
   fun updatePriority(taskId: String, newPriority: Priority) {
     scope.launch {
-      when (val result = withContext(ioDispatcher) { updateTaskPriorityUseCase.execute(taskId, newPriority) }) {
+      when (val result = withContext(ioDispatcher) { updateTaskPriorityUseCase(taskId, newPriority) }) {
         is DeliveryResult.Success -> Unit
         is DeliveryResult.Error -> eventsChannel.send(UiEvent.ShowSnackbar(result.error.message()))
       }
@@ -99,7 +105,7 @@ constructor(
 
   fun cancelTask(taskId: String) {
     scope.launch {
-      when (val result = withContext(ioDispatcher) { repository.cancelTask(taskId) }) {
+      when (val result = withContext(ioDispatcher) { cancelTaskUseCase(taskId) }) {
         is DeliveryResult.Success -> Unit
         is DeliveryResult.Error -> eventsChannel.send(UiEvent.ShowSnackbar(result.error.message()))
       }

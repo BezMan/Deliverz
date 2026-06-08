@@ -19,7 +19,7 @@ constructor(
   private val repository: DeliveryRepository,
   private val pathfinder: AStarPathfinder,
 ) {
-  suspend fun execute(
+  suspend operator fun invoke(
     priority: Priority,
     type: TaskType,
     packageName: String,
