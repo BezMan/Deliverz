@@ -35,6 +35,7 @@ import com.example.deliverz.R
 import com.example.deliverz.core.pathfinding.AStarPathfinder
 import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.core.util.RobotConstants
+import com.example.deliverz.core.util.TimeUtils
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.core.pathfinding.hasSameCoordinatesAs
@@ -93,7 +94,7 @@ fun CreateTaskBottomSheet(
     if (start != null && end != null && !start.hasSameCoordinatesAs(end)) {
       val path = pathfinder.findPath(start, end)
       if (path != null) {
-          ((path.size - 1).coerceAtLeast(0) * RobotConstants.STEP_DELAY_MS).formatEtaMillis()
+          TimeUtils.formatEtaMillis((path.size - 1).coerceAtLeast(0) * RobotConstants.STEP_DELAY_MS)
       } else null
     } else null
   }
@@ -323,13 +324,6 @@ private fun PrioritySelector(
       }
     }
   }
-}
-
-private fun Long.formatEtaMillis(): String {
-  val totalSeconds = this / 1000
-  val minutes = totalSeconds / 60
-  val seconds = totalSeconds % 60
-  return "%02d:%02d".format(minutes, seconds)
 }
 
 private fun String.capitalize(): String = this.replaceFirstChar { it.uppercase() }

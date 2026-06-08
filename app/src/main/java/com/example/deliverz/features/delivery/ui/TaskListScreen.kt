@@ -3,11 +3,11 @@ package com.example.deliverz.features.delivery.ui
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,8 +27,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,9 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,16 +49,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.deliverz.R
-import com.example.deliverz.features.delivery.domain.model.DeliveryTask
 import com.example.deliverz.core.pathfinding.GridPosition
+import com.example.deliverz.core.util.TimeUtils
+import com.example.deliverz.features.delivery.domain.model.DeliveryTask
 import com.example.deliverz.features.delivery.domain.model.Priority
-import com.example.deliverz.features.delivery.domain.model.RobotState
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.theme.DeliverzTheme
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private val Purple = Color(0xFF7E57C2)
 
@@ -369,7 +363,7 @@ private fun TaskCard(
 
       if (task.completedAt != null) {
         Text(
-          text = "${task.createdAt.formatTime()} - ${task.completedAt.formatTime()}", 
+          text = "${TimeUtils.formatTime(task.createdAt)} - ${TimeUtils.formatTime(task.completedAt)}", 
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -468,19 +462,8 @@ private fun etaText(task: DeliveryTask, etaSeconds: Long?): String {
     }
     
     return if (displaySeconds > 0 && (task.status == TaskStatus.DISPATCHED || task.status == TaskStatus.IN_TRANSIT)) {
-        stringResource(R.string.eta_value, displaySeconds.formatEta())
+        stringResource(R.string.eta_value, TimeUtils.formatEta(displaySeconds))
     } else ""
-}
-
-private fun Long.formatEta(): String {
-  val minutes = this / 60
-  val seconds = this % 60
-  return "%02d:%02d".format(minutes, seconds)
-}
-
-private fun Long.formatTime(): String {
-  val sdf = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
-  return sdf.format(Date(this))
 }
 
 @Composable

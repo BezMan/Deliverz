@@ -59,30 +59,30 @@ constructor(
     }
     
     if (packageName.isNotBlank() && (type == TaskType.PICKUP || type == TaskType.DELIVERY)) {
-        if (currentRobot.inventory.size + pendingPickups >= currentRobot.maxCapacity) {
-            return DeliveryResult.Error(DomainError.InvalidTask("Robot cargo will be full (max 5 items)"))
+        if (currentRobot.inventory.size + pendingPickups >= RobotConstants.MAX_CARGO_CAPACITY) {
+            return DeliveryResult.Error(DomainError.InvalidTask("Robot cargo will be full (max ${RobotConstants.MAX_CARGO_CAPACITY} items)"))
         }
     }
 
     val path = pathfinder.findPath(origin, destination)
       ?: return DeliveryResult.Error(DomainError.InvalidTask("No path found between locations"))
 
-    val task =
-      DeliveryTask(
-        id = UUID.randomUUID().toString(),
-        createdAt = System.currentTimeMillis(),
-        priority = priority,
-        type = type,
-        packageName = packageName,
-        origin = origin,
-        destination = destination,
-        status = TaskStatus.QUEUED,
-        assignedRobotId = ROBOT_ID,
-        estimatedArrivalSeconds = estimatedArrivalSeconds,
-        errorMessage = null,
-        path = path,
-      )
-      tasks.value += task
+        val task =
+          DeliveryTask(
+            id = UUID.randomUUID().toString(),
+            createdAt = System.currentTimeMillis(),
+            priority = priority,
+            type = type,
+            packageName = packageName,
+            origin = origin,
+            destination = destination,
+            status = TaskStatus.QUEUED,
+            assignedRobotId = null,
+            estimatedArrivalSeconds = estimatedArrivalSeconds,
+            errorMessage = null,
+            path = path,
+          )
+      tasks.value += task.copy(assignedRobotId = RobotConstants.ROBOT_ID)
     ensureQueueProcessor()
     return DeliveryResult.Success(task)
   }
@@ -115,11 +115,11 @@ constructor(
         if (currentTasks.any { it.status.isActive() }) {
           val activeTask = currentTasks.first { it.status.isActive() }
           if (tasks.value.any { it.id == activeTask.id }) {
-              delay(IDLE_DELAY_MS)
+              delay(RobotConstants.IDLE_DELAY_MS)
               continue
           }
         }
-        val nextTask = tasks.value.nextQueuedTask(robotState.value.currentPosition, pathfinder) ?: run { delay(IDLE_DELAY_MS); continue }
+        val nextTask = tasks.value.nextQueuedTask(robotState.value.currentPosition, pathfinder) ?: run { delay(RobotConstants.IDLE_DELAY_MS); continue }
         runTask(nextTask)
       }
     }.also { queueJob = it }
@@ -180,7 +180,7 @@ constructor(
     var nextBatchTask = tasks.value.find { it.status == TaskStatus.QUEUED && it.type == TaskType.DROP_OFF && it.destination.x == finalPos.x && it.destination.y == finalPos.y }
     
     while (nextBatchTask != null) {
-        delay(500) // Small delay for "unloading" animation/logic
+        delay(RobotConstants.UNLOAD_DELAY_MS) // Small delay for "unloading" animation/logic
         completeTaskAtCurrentLocation(nextBatchTask.id)
         nextBatchTask = tasks.value.find { it.status == TaskStatus.QUEUED && it.type == TaskType.DROP_OFF && it.destination.x == finalPos.x && it.destination.y == finalPos.y }
     }
@@ -209,8 +209,6 @@ constructor(
   }
 
   private companion object {
-    const val ROBOT_ID = "robot-1"
-    const val IDLE_DELAY_MS = 250L
     val mockLocations = listOf(
         GridPosition(1, 1, "Dock Station"),
         GridPosition(10, 15, "Pharmacy"),
