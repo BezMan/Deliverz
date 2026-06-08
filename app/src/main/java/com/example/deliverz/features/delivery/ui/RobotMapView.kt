@@ -25,9 +25,9 @@ import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.model.TaskType
-
-import androidx.compose.ui.tooling.preview.Preview
+import com.example.deliverz.theme.BrandPurple
 import com.example.deliverz.theme.DeliverzTheme
+import androidx.compose.ui.tooling.preview.Preview
 
 @Composable
 fun RobotMapView(
@@ -49,8 +49,7 @@ fun RobotMapView(
   val robotColor = Color.Red
   val locationPointColor = Color.Black
   val servicePathColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) // Darker
-  val purpleColor = Color(0xFF7E57C2)
-  val labelColor = purpleColor.toArgb()
+  val labelColor = BrandPurple.toArgb()
 
   Canvas(
     modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
@@ -112,7 +111,7 @@ fun RobotMapView(
                         moveTo(points.first().x, points.first().y)
                         points.drop(1).forEach { lineTo(it.x, it.y) }
                     },
-                    color = purpleColor,
+                    color = BrandPurple,
                     style = Stroke(width = cellSize * 0.6f, cap = StrokeCap.Round)
                 )
             }

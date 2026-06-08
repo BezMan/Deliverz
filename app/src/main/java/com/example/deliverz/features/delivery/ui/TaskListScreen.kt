@@ -55,9 +55,8 @@ import com.example.deliverz.features.delivery.domain.model.DeliveryTask
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
 import com.example.deliverz.features.delivery.domain.model.TaskType
+import com.example.deliverz.theme.BrandPurple
 import com.example.deliverz.theme.DeliverzTheme
-
-private val Purple = Color(0xFF7E57C2)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,7 +93,7 @@ fun TaskListScreen(
     floatingActionButton = {
       FloatingActionButton(
         onClick = { showCreateSheet = true },
-        containerColor = Purple,
+        containerColor = BrandPurple,
         contentColor = Color.White
       ) {
         Icon(
@@ -112,7 +111,7 @@ fun TaskListScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .border(1.dp, Purple, MaterialTheme.shapes.small)
+                        .border(1.dp, BrandPurple, MaterialTheme.shapes.small)
                         .clip(MaterialTheme.shapes.small)
                 ) {
                     RobotMapView(
