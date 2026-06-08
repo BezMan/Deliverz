@@ -4,7 +4,11 @@ import com.example.deliverz.features.delivery.domain.InMemoryDeliveryRepository
 import com.example.deliverz.core.pathfinding.GridPosition
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskType
+import com.example.deliverz.features.delivery.domain.usecase.CancelTaskUseCase
 import com.example.deliverz.features.delivery.domain.usecase.CreateDeliveryTaskUseCase
+import com.example.deliverz.features.delivery.domain.usecase.GetLocationsUseCase
+import com.example.deliverz.features.delivery.domain.usecase.ObserveRobotStateUseCase
+import com.example.deliverz.features.delivery.domain.usecase.ObserveTasksUseCase
 import com.example.deliverz.features.delivery.domain.usecase.UpdateTaskPriorityUseCase
 import com.example.deliverz.core.pathfinding.AStarPathfinder
 import kotlinx.coroutines.async
@@ -78,7 +82,10 @@ class DeliveryViewModelTest {
     return DeliveryViewModel(
       createTaskUseCase = CreateDeliveryTaskUseCase(repository, pathfinder),
       updateTaskPriorityUseCase = UpdateTaskPriorityUseCase(repository),
-      repository = repository,
+      cancelTaskUseCase = CancelTaskUseCase(repository),
+      observeTasksUseCase = ObserveTasksUseCase(repository),
+      observeRobotStateUseCase = ObserveRobotStateUseCase(repository),
+      getLocationsUseCase = GetLocationsUseCase(repository),
       ioDispatcher = dispatcher,
       externalScope = scope,
     )

@@ -21,7 +21,8 @@ The project follows **Clean Architecture** principles with a clear separation of
 
 ### Data Flow & State Management
 *   **Unidirectional Data Flow (UDF)**: The repository maintains a `MutableStateFlow` of the `RobotState`. Any movement update triggers a cascade that flows through the ViewModel to the UI.
-*   **Real-time Simulation**: Uses Coroutines with `delay` to simulate a constant speed of 4 tiles/second. This decoupled "heartbeat" ensures telemetry is accurate even if the UI frame rate fluctuates.
+*   **Real-time Simulation**: Uses Coroutines with `delay` to simulate a constant speed of 4 tiles/second. The system employs an **autonomous polling loop** that monitors the task queue every `IDLE_DELAY_MS`, simulating a real-world controller's discovery cycle.
+*   **Reactive Monitoring**: The repository continuously monitors and broadcasts various states including robot telemetry (position, cargo), task progress (steps remaining, ETA), and operational status (Dispatched vs. In-Transit).
 
 ## 3. Design & Algos
 
@@ -46,15 +47,19 @@ The robot uses the **A* Search Algorithm** with a Manhattan distance heuristic t
 ---
 
 ## 5. Implementation Assumptions & Simplifications
+*   **2D Grid**: The hospital is currently simulated as a flat 2D plane; vertical travel (elevators) is not modeled.
 *   **Deterministic Simulation**: The robot always follows the pre-calculated shortest path; it does not encounter dynamic obstacles (people) in this version.
-*   **Instant Pickup/Drop-off**: While travel is simulated over time, the actual loading/unloading of cargo happens instantly upon reaching the destination.
 *   **Single Robot**: The dispatcher currently manages a single autonomous agent.
 
 ## 6. Future Production Improvements
+*   **Advanced Error Recovery**: Implementing "blocked path" detection where the robot must dynamically re-route or retry a mission.
+*   **Battery & Maintenance**: "Return to Dock" features triggered by low battery levels or reaching total step thresholds.
+*   **Persistence**: Data persistence using a Room database to survive app process death and maintain historical records.
+*   **Z-Axis Support**: Modeling multiple floors with associated time penalties for elevator wait times.
+*   **Enhanced UI/UX**: 
+    *   Dedicated screens for full-screen Map, Task History, and active/queued task management.
+    *   System-wide alerts and push notifications for delivery completion.
 *   **Multi-Agent Coordination**: Support for multiple robots with collision avoidance logic.
-*   **Dynamic Obstacles**: Real-time path recalculation if a corridor becomes blocked by a mobile cart.
-*   **Battery Management**: Integrating "Return to Dock" logic when battery levels are low.
-*   **Persistent Storage**: Migrating from in-memory flows to a persistent Room database for long-term task history.
 
 ---
 

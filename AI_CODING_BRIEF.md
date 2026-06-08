@@ -18,6 +18,7 @@ Build a high-performance hospital robot delivery dispatcher app. The goal is to 
 - **Structural Obstacles**: `HospitalMap` defines a complex layout with narrow corridors and strategic gateways.
 - **Algorithm**: `AStarPathfinder` implements the A* algorithm in pure Kotlin for decoupled testing.
 - **Simulation**: Constant speed of 4 tiles/second (`250ms` delay per tile).
+- **Polling Loop**: Autonomous mission dispatcher polls the queue every `250ms` (`IDLE_DELAY_MS`) when idle or waiting.
 
 ## Domain Types
 
@@ -45,9 +46,17 @@ data class RobotState(
     val currentPosition: GridPosition,
     val inventory: List<String>,
     val totalStepsTaken: Long,
-    val maxCapacity: Int = 5
+    val maxCapacity: Int = 5 // RobotConstants.MAX_CARGO_CAPACITY
 )
 ```
+
+## Architecture: Use Case Pattern
+The project enforces strict separation of concerns using Use Cases. The `ViewModel` must not access the `Repository` directly for domain operations.
+
+- `CreateDeliveryTaskUseCase`: Validates and initiates new missions.
+- `UpdateTaskPriorityUseCase`: Handles priority toggling with state validation.
+- `CancelTaskUseCase`: Manages task removal.
+- `ObserveTasksUseCase` & `ObserveRobotStateUseCase`: Provide reactive data streams.
 
 ## Business Rules & Dispatching
 - **Simulated Repository**: `SimulatedDeliveryRepository` acts as the production engine, managing real-time physics and the mission queue.
@@ -80,7 +89,14 @@ interface DeliveryRepository {
 ```
 
 ## UI Requirements
-- **Dashboard Map**: Persistent `Canvas` header with a **thin purple border** showing the grid, walls, and robot (Red Square).
-- **Path Styles**: Thick Dashed lines for service travel; Solid Purple lines for cargo travel.
-- **Form UI**: Bottom sheet that reacts to `TaskType`, filtering the Package Category dropdown (e.g., showing only current cargo for Drop-offs).
-- **History Cards**: Compact layout with `HH:mm:ss - HH:mm:ss` timestamps, labeled as "Completed", and no priority metadata.
+- **Dashboard Map**: Persistent `Canvas` header with a **thin purple border** (`BrandPurple`) showing the grid, walls, and robot (Red Circle with White Border).
+- **Path Styles**: Thick Dashed lines for service travel; Solid Purple lines (`BrandPurple`) for cargo travel.
+- **Form UI**: Bottom sheet that reacts to `TaskType`, filtering the Package Category dropdown (e.g., showing only current cargo for Drop-offs). Includes ETA preview via `TimeUtils`.
+- **History Cards**: Compact layout with `HH:mm:ss - HH:mm:ss` timestamps (via `TimeUtils.formatTime`), labeled as "Completed", and no priority metadata.
+
+## Future Roadmap
+- **Dynamic Re-routing**: Detected blocked paths and re-calculate/retry.
+- **Return to Dock**: Triggered by low battery or total step thresholds.
+- **Persistence**: Room DB for task history and state recovery.
+- **Z-Axis**: Multi-floor support with elevator time penalties.
+- **Notifications**: System alerts for delivery milestones.
