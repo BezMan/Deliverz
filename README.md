@@ -2,6 +2,10 @@
 
 Deliverz is a high-fidelity logistics simulation demonstrating modern Android development practices. It features a physics-based grid environment where an autonomous robot performs multi-category package deliveries using real-time A* pathfinding.
 
+https://github.com/user-attachments/assets/7e6adad8-4fed-437b-905d-206554f50acc
+
+
+
 ---
 
 ## 1. Business Objectives & Considerations
