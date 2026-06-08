@@ -113,7 +113,7 @@ class InMemoryDeliveryRepository(
       robot.value = robot.value.copy(currentPosition = pos)
   }
 
-  fun task(id: String): DeliveryTask = tasks.value.first { it.id == id }
+  fun getFirstTask(id: String): DeliveryTask = tasks.value.first { it.id == id }
 
   private companion object {
     val pharmacy = GridPosition(10, 15, "Pharmacy")

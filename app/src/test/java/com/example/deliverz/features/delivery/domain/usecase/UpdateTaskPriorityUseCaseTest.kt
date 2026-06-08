@@ -3,7 +3,6 @@ package com.example.deliverz.features.delivery.domain.usecase
 import com.example.deliverz.features.delivery.domain.InMemoryDeliveryRepository
 import com.example.deliverz.features.delivery.domain.model.Priority
 import com.example.deliverz.features.delivery.domain.model.TaskStatus
-import com.example.deliverz.features.delivery.domain.model.TaskType
 import com.example.deliverz.features.delivery.domain.result.DeliveryResult
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -20,7 +19,7 @@ class UpdateTaskPriorityUseCaseTest {
     val result = useCase.execute(task.id, Priority.HIGH)
 
     assertTrue(result is DeliveryResult.Success)
-    assertEquals(Priority.HIGH, repository.task(task.id).priority)
+    assertEquals(Priority.HIGH, repository.getFirstTask(task.id).priority)
   }
 
   @Test

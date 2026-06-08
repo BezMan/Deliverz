@@ -112,7 +112,7 @@ fun TaskListScreen(
   ) { padding ->
     Column(modifier = Modifier.fillMaxSize().padding(padding)) {
         Surface(tonalElevation = 4.dp) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(1.dp)) {
                 val activeTask = (uiState as? DeliveryUiState.Success)?.tasks?.firstOrNull { it.status == TaskStatus.IN_TRANSIT || it.status == TaskStatus.DISPATCHED }
                 Box(
                     modifier = Modifier
@@ -497,7 +497,7 @@ private fun TaskStatus.label(): String =
 private fun Priority.label(): String =
   when (this) {
     Priority.HIGH -> stringResource(R.string.priority_high)
-    Priority.NORMAL -> "A* optimized"
+    Priority.NORMAL -> stringResource(R.string.priority_normal)
   }
 
 @Preview(showBackground = true)
